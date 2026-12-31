@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bubbles</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #c9b8f5; --ink: #22124a; --field: #2a1a57; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const R = 20, COLS = 12, W = COLS * R * 2, ROW = R * Math.sqrt(3), H = 700, AIM = { x: W / 2, y: H - 46 }, LAST = 15;
+const COLORS = ['#ff6b7d', '#ffd23f', '#5fd8a4', '#6db7ff', '#ffffff', '#ff9d4d'];
+// A different mark on each colour, so colour isn't the only way to tell them apart. Corner points around the middle.
+const MARKS = [null, [[0, -1], [0.95, 0.75], [-0.95, 0.75]], [[-0.75, -0.75], [0.75, -0.75], [0.75, 0.75], [-0.75, 0.75]], [[0, -1.1], [0.75, 0], [0, 1.1], [-0.75, 0]],
+  [[-0.3, -1], [0.3, -1], [0.3, -0.3], [1, -0.3], [1, 0.3], [0.3, 0.3], [0.3, 1], [-0.3, 1], [-0.3, 0.3], [-1, 0.3], [-1, -0.3], [-0.3, -0.3]],
+  Array.from({ length: 10 }, (_, i) => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? 0.45 : 1.1; return [Math.cos(a) * q, Math.sin(a) * q]; })];
+let rows, shift, angle, shot, now, next, bits, score, level, misses, note, downLow;
+
+const odd = r => (r + shift) % 2 === 1;
+const width = r => odd(r) ? COLS - 1 : COLS;
+const spot = (r, c) => [R + c * R * 2 + (odd(r) ? R : 0), R + r * ROW];
+const get = (r, c) => rows[r]?.[c] ?? null;
+const inside = (r, c) => r >= 0 && c >= 0 && c < width(r);
+function around(r, c) {
+  const k = odd(r) ? 0 : -1;
+  return [[r, c - 1], [r, c + 1], [r - 1, c + k], [r - 1, c + k + 1], [r + 1, c + k], [r + 1, c + k + 1]].filter(([a, b]) => inside(a, b));
+}
+const palette = () => Math.min(COLORS.length, 3 + level);
+const pick = () => { // only colours still on the board
+  const left = [...new Set(rows.flat().filter(v => v !== null))];
+  return left.length ? left[Math.floor(Math.random() * left.length)] : Math.floor(Math.random() * palette());
+};
+const freshRow = n => Array.from({ length: n }, rows.length && !building ? pick : () => Math.floor(Math.random() * palette()));
+// Rows added during play only use colours still on the board, so a cleared colour stays gone.
+let building = false;
+function addRow() { shift ^= 1; rows.unshift(freshRow(width(0))); }
+function loadLevel() {
+  rows = []; shift = 0; misses = 0; building = true;
+  for (let i = 0; i < Math.min(4 + level, 9); i++) addRow();
+  building = false; now = pick(); next = pick(); shot = null;
+}
+function group(starts, ok) { // everything reachable from the starts through cells that pass ok
+  const seen = new Set(), todo = [...starts];
+  while (todo.length) {
+    const [r, c] = todo.pop(), key = r * 100 + c;
+    if (seen.has(key) || !ok(r, c)) continue;
+    seen.add(key); todo.push(...around(r, c));
+  }
+  return [...seen].map(k => [Math.floor(k / 100), k % 100]);
+}
+function burst(r, c, falling) {
+  const [x, y] = spot(r, c), color = rows[r][c]; rows[r][c] = null;
+  bits.push({ x, y, color, vx: falling ? (Math.random() - 0.5) * 80 : 0, vy: falling ? 40 : 0, falling, left: falling ? 1.2 : 0.22 });
+}
+function fire() {
+  if (shot) return;
+  shot = { x: AIM.x, y: AIM.y, vx: Math.cos(angle), vy: Math.sin(angle), color: now };
+  now = next; next = pick(); Arcade.beep(300, 80, { to: 520, type: 'triangle', vol: 0.07 });
+}
+function swap() { [now, next] = [next, now]; Arcade.beep(500, 40); }
+function land() {
+  let best = null;
+  for (let r = 0; r <= rows.length; r++) for (let c = 0; c < width(r); c++) {
+    if (get(r, c) !== null || (r && !around(r, c).some(([a, b]) => get(a, b) !== null))) continue;
+    const [x, y] = spot(r, c), d = Math.hypot(x - shot.x, y - shot.y);
+    if (!best || d < best.d) best = { r, c, d };
+  }
+  const { r, c } = best, color = shot.color; shot = null;
+  while (rows.length <= r) rows.push(Array(width(rows.length)).fill(null));
+  rows[r][c] = color;
+  const same = group([[r, c]], (a, b) => get(a, b) === color);
+  if (same.length >= 3) {
+    same.forEach(([a, b]) => burst(a, b));
+    const held = new Set(group(rows[0].map((_, i) => [0, i]), (a, b) => get(a, b) !== null).map(String));
+    let fell = 0;
+    rows.forEach((row, a) => row.forEach((v, b) => { if (v !== null && !held.has(`${a},${b}`)) { burst(a, b, true); fell++; } }));
+    score += same.length * 10 + fell * 20;
+    if (fell > 3) note = { text: `${fell} dropped!`, left: 1 };
+    Arcade.beep(520, 120 + same.length * 15, { to: 900 + fell * 40, type: 'triangle', vol: 0.08 });
+  } else { misses++; Arcade.beep(160, 50); }
+  while (rows.length && rows.at(-1).every(v => v === null)) rows.pop();
+  if (!rows.length) {
+    score += 200 * level; level++; loadLevel(); note = { text: `Level ${level}`, left: 1.4 };
+    Arcade.beep(520, 300, { to: 1040, type: 'triangle', vol: 0.08 });
+  } else if (misses >= 5) { misses = 0; addRow(); Arcade.beep(110, 200, { vol: 0.05 }); }
+  const left = new Set(rows.flat()); // don't hand out a colour that has just been cleared
+  if (!left.has(now)) now = pick(); if (!left.has(next)) next = pick();
+  game.ui.stat('score', score); game.ui.stat('level', level);
+  if (rows.length > LAST) {
+    const top = Arcade.best('bubbles', score || null) ?? 0; game.ui.stat('best', top);
+    game.over('The bubbles reached you', `${score} points on level ${level}. ${score && score === top ? 'That’s your best yet.' : `Your best is ${top}.`}`);
+  }
+}
+const touches = (x, y) => y < R || rows.some((row, r) => Math.abs(R + r * ROW - y) < R * 2 && row.some((v, c) => { if (v === null) return false; const p = spot(r, c); return Math.hypot(p[0] - x, p[1] - y) < R * 1.75; }));
+function aimAt(x, y) { angle = Math.max(-Math.PI + 0.16, Math.min(-0.16, Math.atan2(Math.min(y, AIM.y - 5) - AIM.y, x - AIM.x))); }
+function ball(ctx, x, y, color, r = R - 1) {
+  ctx.fillStyle = COLORS[color]; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+  ctx.fillStyle = '#22124a80'; ctx.beginPath(); const k = r * 0.42;
+  if (MARKS[color]) for (const [dx, dy] of MARKS[color]) ctx.lineTo(x + dx * k, y + dy * k); else ctx.arc(x, y, k * 0.85, 0, 7);
+  ctx.fill();
+}
+
+const game = Arcade.canvasGame({
+  id: 'bubbles', title: 'Bubbles', width: W, height: H,
+  stats: { level: 'Level', score: 'Score', best: 'Best' },
+  intro: 'Join three or more of a colour to pop them. Anything left hanging falls for double points. Five misses push the ceiling down.',
+  hint: 'Aim with the mouse and click, or use ← → and Space. ↓ swaps bubbles. P to pause.',
+  touchHint: 'Drag to aim, lift to shoot. Tap the bottom strip to swap bubbles.',
+  keys: ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'Space'],
+  press(code) { if (code === 'Space') fire(); if (code === 'ArrowDown') swap(); },
+  pointer(type, x, y) {
+    if (type === 'pointerdown') downLow = y > H - 86;
+    if (y <= H - 86) aimAt(x, y);
+    if (type === 'pointerup') { if (downLow && y > H - 86) swap(); else if (y <= H - 86) fire(); }
+  },
+  reset() {
+    level = 1; score = 0; bits = []; note = null; angle = -Math.PI / 2; downLow = false; loadLevel();
+    game.ui.stat('score', 0); game.ui.stat('level', 1); game.ui.stat('best', Arcade.best('bubbles') ?? 0);
+  },
+  update(dt) {
+    const push = game.held.has('ArrowRight') - game.held.has('ArrowLeft');
+    if (push) angle = Math.max(-Math.PI + 0.16, Math.min(-0.16, angle + push * 1.5 * dt));
+    if (note && (note.left -= dt) <= 0) note = null;
+    for (const b of bits) { b.left -= dt; b.vy += b.falling ? 1100 * dt : 0; b.x += b.vx * dt; b.y += b.vy * dt; }
+    bits = bits.filter(b => b.left > 0 && b.y < H + R);
+    for (let left = 900 * dt; shot && left > 0; left -= 7) {
+      const d = Math.min(7, left); shot.x += shot.vx * d; shot.y += shot.vy * d;
+      if (shot.x < R || shot.x > W - R) { shot.x = Math.max(R, Math.min(W - R, shot.x)); shot.vx *= -1; }
+      if (touches(shot.x, shot.y)) land();
+    }
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#2a1a57'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#3a2873'; ctx.fillRect(0, H - 86, W, 86);
+    ctx.strokeStyle = '#ff6b7d'; ctx.lineWidth = 2; ctx.setLineDash([6, 8]); ctx.beginPath(); ctx.moveTo(0, LAST * ROW + R * 0.4); ctx.lineTo(W, LAST * ROW + R * 0.4); ctx.stroke(); ctx.setLineDash([]);
+    rows.forEach((row, r) => row.forEach((v, c) => { if (v !== null) ball(ctx, ...spot(r, c), v); }));
+    for (const b of bits) { ctx.globalAlpha = Math.min(1, b.left * 4); ball(ctx, b.x, b.y, b.color, b.falling ? R - 1 : R + (0.22 - b.left) * 50); }
+    ctx.globalAlpha = 1;
+    if (!shot && game.state === 'playing') {
+      let x = AIM.x, y = AIM.y, vx = Math.cos(angle); ctx.fillStyle = '#ffffffb0';
+      for (let i = 1; i < 90 && !touches(x, y); i++) {
+        x += vx * 8; y += Math.sin(angle) * 8;
+        if (x < R || x > W - R) { x = Math.max(R, Math.min(W - R, x)); vx *= -1; }
+        if (i % 3 === 0 && i > 3) { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, 7); ctx.fill(); }
+      }
+    }
+    if (shot) ball(ctx, shot.x, shot.y, shot.color);
+    ball(ctx, AIM.x, AIM.y, now); ball(ctx, AIM.x - 74, AIM.y + 8, next, 13);
+    ctx.fillStyle = '#fff'; ctx.font = '14px Futura, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillText('Next', AIM.x - 128, AIM.y + 9);
+    ctx.textAlign = 'right'; ctx.fillText('Misses', W - 92, AIM.y + 9);
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = i < misses ? '#ff6b7d' : '#6a57a8'; ctx.beginPath(); ctx.arc(W - 78 + i * 14, AIM.y + 8, 4.5, 0, 7); ctx.fill(); }
+    if (note) { ctx.globalAlpha = Math.min(1, note.left * 2); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = '700 38px Futura, sans-serif'; ctx.strokeStyle = '#2a1a57'; ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeText(note.text, W / 2, 420); ctx.fillText(note.text, W / 2, 420); ctx.globalAlpha = 1; }
+  },
+});
+</script>
+</body>
+</html>

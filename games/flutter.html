@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flutter</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #8fd3f4; --ink: #0b2c3d; --field: #c8ebfa; --field-ink: #0b2c3d; --pop: #ffc92e; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const W = 420, H = 600, GROUND = H - 44, X = 110, R = 14, GATE = 60;
+let bee, gates, waiting, score, clock;
+
+function flap() {
+  waiting = false; bee.v = -430; Arcade.beep(420, 70, { to: 640, type: 'triangle', vol: 0.06 });
+}
+function addGate(x) {
+  const gap = Math.max(138, 188 - score * 1.3), before = gates.at(-1)?.y ?? H / 2 - 20;
+  const low = 70 + gap / 2, high = GROUND - 50 - gap / 2;
+  // Stay within reach of the gate before it.
+  const y = Math.max(low, Math.min(high, before + (Math.random() - 0.5) * 340));
+  gates.push({ x, y, gap, passed: false });
+}
+function crash() {
+  const best = Arcade.best('flutter', score || null) ?? 0;
+  game.ui.stat('best', best);
+  Arcade.beep(260, 350, { type: 'sawtooth', to: 50 });
+  game.over('Bump!', `${score} ${score === 1 ? 'hedge' : 'hedges'} cleared. ${score && score === best ? 'That’s your best yet.' : `Your best is ${best}.`}`);
+}
+
+const game = Arcade.canvasGame({
+  id: 'flutter', title: 'Flutter', width: W, height: H,
+  stats: { score: 'Score', best: 'Best' },
+  intro: 'Steer the bee through the gaps in the hedges. Each flap lifts it a little.',
+  hint: 'Space, ↑ or click to flap. P to pause.', touchHint: 'Tap anywhere on the board to flap.',
+  keys: ['Space', 'ArrowUp', 'KeyW'],
+  press: flap,
+  pointer(type) { if (type === 'pointerdown') flap(); },
+  reset() {
+    bee = { y: H / 2 - 20, v: 0 }; gates = []; waiting = true; score = 0; clock = 0; addGate(W + 120);
+    game.ui.stat('score', 0); game.ui.stat('best', Arcade.best('flutter') ?? 0);
+  },
+  update(dt) {
+    clock += dt;
+    if (waiting) { bee.y = H / 2 - 20 + Math.sin(clock * 5) * 8; return; }
+    bee.v = Math.min(620, bee.v + 1500 * dt); bee.y += bee.v * dt;
+    if (bee.y < R) { bee.y = R; bee.v = 0; }
+    const speed = 165 + Math.min(score, 40) * 2;
+    for (const g of gates) {
+      g.x -= speed * dt;
+      if (!g.passed && g.x + GATE < X) { g.passed = true; score++; game.ui.stat('score', score); Arcade.beep(720, 90, { to: 960, type: 'triangle', vol: 0.07 }); }
+    }
+    if (gates[0].x < -GATE - 20) gates.shift();
+    if (gates.at(-1).x < W - 215) addGate(gates.at(-1).x + 215 + GATE);
+    const hit = gates.some(g => {
+      const dx = X - Math.max(g.x, Math.min(X, g.x + GATE));
+      const top = g.y - g.gap / 2, bottom = g.y + g.gap / 2;
+      const dy = Math.min(Math.max(0, bee.y - top), Math.max(0, bottom - bee.y)); // 0 when level with a hedge
+      return Math.hypot(dx, dy) < R - 1;
+    });
+    if (hit || bee.y > GROUND - R) crash();
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#c8ebfa'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#a9ddb8';
+    for (let i = -1; i < 4; i++) { ctx.beginPath(); ctx.arc(i * 170 + 60 - (clock * 18) % 170, GROUND + 60, 130, 0, 7); ctx.fill(); }
+    for (const g of gates) {
+      const top = g.y - g.gap / 2, bottom = g.y + g.gap / 2;
+      ctx.fillStyle = '#23794a'; ctx.beginPath();
+      ctx.roundRect(g.x, -20, GATE, top + 20, 12); ctx.roundRect(g.x, bottom, GATE, GROUND - bottom + 20, 12); ctx.fill();
+      ctx.fillStyle = '#ff7f9f';
+      for (const [dx, y] of [[14, top - 16], [44, top - 40], [18, top - 72], [16, bottom + 18], [45, bottom + 40], [20, bottom + 74]]) {
+        if (y > 6 && y < GROUND - 6) { ctx.beginPath(); ctx.arc(g.x + dx, y, 4.5, 0, 7); ctx.fill(); }
+      }
+    }
+    ctx.fillStyle = '#0b2c3d'; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.save(); ctx.translate(X, bee.y); ctx.rotate(Math.max(-0.4, Math.min(0.9, bee.v / 700)));
+    const lift = Math.sin(clock * 40) * 5;
+    ctx.fillStyle = '#ffffffdd'; ctx.beginPath();
+    ctx.ellipse(-3, -15 + lift * 0.3, 7, 11 + lift * 0.4, -0.3, 0, 7); ctx.ellipse(7, -15 - lift * 0.3, 6, 10 - lift * 0.4, 0.3, 0, 7); ctx.fill();
+    ctx.fillStyle = '#ffc92e'; ctx.beginPath(); ctx.ellipse(0, 0, 18, 13.5, 0, 0, 7); ctx.fill();
+    ctx.save(); ctx.clip(); ctx.fillStyle = '#0b2c3d'; ctx.fillRect(-9, -15, 5, 30); ctx.fillRect(0, -15, 5, 30); ctx.restore();
+    ctx.fillStyle = '#0b2c3d'; ctx.beginPath(); ctx.arc(11, -3, 2.4, 0, 7); ctx.fill();
+    ctx.restore();
+    if (waiting && game.state === 'playing') {
+      ctx.fillStyle = '#0b2c3d'; ctx.font = '700 26px Futura, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('Flap to start', W / 2, 180);
+    }
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #46525e; --ink: #fff; --field: #2a323a; --field-ink: #fff; --pop: #ffd23f; }
+.board { touch-action: manipulation; border-radius: 6px; overflow: hidden; }
+.grid { position: absolute; inset: 0; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); }
+.grid button { position: relative; border: 0; padding: 0; min-width: 0; min-height: 0; border-radius: 0; background: #e6e9ec; }
+.grid .dark { background: #8fa3b5; }
+.grid .last { background: #f3df8c; } .grid .dark.last { background: #d8bd52; }
+.grid .on { background: #ffd23f !important; } .grid .check { background: #ff8a7a !important; }
+.grid .to::after { content: ""; position: absolute; inset: 36%; border-radius: 50%; background: #1d262ea8; }
+.grid .take::after { inset: 5%; background: none; border: 4px solid #1d262ec0; }
+.grid button:focus-visible { outline-offset: -4px; outline-color: #1c4fd0; }
+.board svg { display: block; width: 100%; height: 100%; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.w { fill: #fff; stroke: #1d262e; } .b { fill: #1d262e; stroke: #f2f5f7; stroke-width: 1.3 !important; }
+.promo { position: absolute; inset: 0; z-index: 6; display: flex; align-items: center; justify-content: center; gap: 10px; background: #1d262eb0; }
+.promo button { width: 19%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 10px; background: #8fa3b5; }
+.hint { font-size: 17px; } .hint.result { font-size: 20px; font-weight: 700; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script src="../shared/chess.js"></script>
+<script>
+const LEVELS = { easy: { depth: 1, ms: 200, noise: 110 }, medium: { depth: 2, ms: 500, noise: 18 }, hard: { depth: 7, ms: 900 } };
+const BASE = '<path d="M9 40v-3.500h27V40z"/>', NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];
+const SHAPES = ['',
+  `<path d="M18 20h9l3.500 16.500h-16z"/><circle cx="22.500" cy="14.500" r="6.500"/>`,
+  `<path d="M14 36.500c0-9 9-10 9-17-3 3-6 4-10 4.500L10.500 20l7-9L19 5l4.500 3.500C32 11 34.500 20 33 36.500z"/><circle cx="20.500" cy="14" r="1"/>`,
+  `<path d="M17 30h11l4 6.500H13z"/><path d="M22.500 9.500c9.500 7 10 14 5 20.500h-10c-5-6.500-4.500-13.500 5-20.500z"/><path d="M22.500 15v8M18.700 19h7.600"/><circle cx="22.500" cy="7" r="2.800"/>`,
+  `<path d="M15.500 17h14l2.500 19.500H13z"/><path d="M11.500 7h5v4h3.500V7h5v4h3.500V7h5v10.500h-22z"/>`,
+  `<path d="M8 13l7 10 2.500-14 5 13 5-13L30 23l7-10-4 23.500H12z"/><circle cx="8" cy="11.500" r="2.500"/><circle cx="17.500" cy="7.500" r="2.500"/><circle cx="27.500" cy="7.500" r="2.500"/><circle cx="37" cy="11.500" r="2.500"/>`,
+  `<path d="M21 3.500h3V7h3.500v3H24v5h-3v-5h-3.500V7H21z"/><path d="M22.500 18c9-8 19.500 0 11.500 11l-2 7.500H13L11 29c-8-11 2.500-19 11.500-11z"/>`];
+const art = p => `<svg class="${p > 0 ? 'w' : 'b'}" viewBox="0 0 45 45" aria-hidden="true">${SHAPES[Math.abs(p)]}${BASE}</svg>`;
+const square = sq => 'abcdefgh'[sq & 7] + ((sq >> 4) + 1);
+
+let mode = Arcade.store.get('chess.mode', 'easy'), g, log, legal, on, over, thinking = 0, asking = null;
+if (!LEVELS[mode] && mode !== 'two') mode = 'easy';
+const ui = Arcade.shell({
+  title: 'Chess', ratio: 1, stats: { won: 'Wins' }, hint: '',
+  tools: `<select aria-label="Opponent"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="two">2 players</option></select><button type="button" data-act="undo">Undo</button>`,
+});
+const layer = document.createElement('div'); layer.className = 'grid'; ui.board.prepend(layer);
+const squares = {};
+for (let r = 7; r >= 0; r--) for (let f = 0; f < 8; f++) { const sq = r * 16 + f, b = document.createElement('button'); b.type = 'button'; b.onclick = () => press(sq); squares[sq] = b; layer.append(b); }
+const promo = document.createElement('div'); promo.className = 'promo'; promo.hidden = true; ui.board.append(promo);
+const picker = ui.$('select'), undoButton = ui.$('[data-act=undo]'); picker.value = mode;
+const mine = () => mode === 'two' || g.side === 1;
+
+function seen() { const map = new Map(); for (const x of log) map.set(x.key, (map.get(x.key) || 0) + 1); return map; }
+function result() {
+  if (!legal.length) return Chess.inCheck(g) ? (mode === 'two' ? `Checkmate. ${g.side === 1 ? 'Black' : 'White'} wins!` : g.side === 1 ? 'Checkmate. The computer wins.' : 'Checkmate. You win!') : 'Stalemate. It’s a draw.';
+  if (Chess.tooFewPieces(g)) return 'Not enough pieces left to win. It’s a draw.';
+  if (g.half >= 100) return 'Fifty moves without a capture or pawn move. It’s a draw.';
+  if ((seen().get(Chess.key(g)) || 0) >= 2) return 'Same position three times. It’s a draw.';
+  return '';
+}
+function render() {
+  const last = log.at(-1)?.m, check = Chess.inCheck(g), aims = on === null ? [] : legal.filter(m => m.f === on);
+  for (const sq in squares) {
+    const b = squares[sq], n = +sq, p = g.b[n], aim = aims.find(m => m.t === n);
+    b.className = [((n >> 4) + (n & 7)) % 2 ? '' : 'dark', last && (last.f === n || last.t === n) && 'last', on === n && 'on', check && p === 6 * g.side && 'check', aim && 'to', aim?.c && 'take'].filter(Boolean).join(' ');
+    if (b.dataset.p !== String(p)) { b.dataset.p = p; b.innerHTML = p ? art(p) : ''; }
+    b.setAttribute('aria-label', `${square(n)}${p ? `, ${p > 0 ? 'white' : 'black'} ${NAMES[Math.abs(p)]}` : ''}${aim ? ', can move here' : ''}`);
+  }
+  ui.stat('won', Arcade.best('chess') ?? 0); undoButton.disabled = !log.length || !!thinking;
+  const who = mode === 'two' ? (g.side === 1 ? 'White' : 'Black') + ' to move' : g.side === 1 ? 'Your move' : 'The computer is thinking';
+  ui.hint.textContent = over || `${check ? 'Check! ' : ''}${who}${mine() && !log.length ? '. Tap a piece, then where it should go.' : '.'}`; ui.hint.classList.toggle('result', !!over);
+}
+function save() { Arcade.store.set('chess.game', { mode, log: log.map(({ m }) => [m.f, m.t, m.p]) }); }
+function apply(m) { log.push({ m, key: Chess.key(g), u: null }); log.at(-1).u = Chess.make(g, m); legal = Chess.moves(g); over = result(); on = null; }
+function play(m) {
+  apply(m); save();
+  Arcade.beep(m.c ? 190 : 300, 70, { type: 'triangle', vol: 0.09 });
+  if (over) { if (mode !== 'two' && over.endsWith('You win!')) Arcade.best('chess', (Arcade.best('chess') || 0) + 1); Arcade.beep(520, 450, { to: 880, type: 'triangle', vol: 0.09 }); }
+  else if (!mine()) reply();
+  render();
+}
+function reply() { thinking = setTimeout(() => { const m = Chess.think(g, LEVELS[mode], seen()); thinking = 0; play(m); }, 350); }
+function press(sq) {
+  if (over || thinking || !mine() || asking) return;
+  const options = legal.filter(m => m.f === on && m.t === sq);
+  if (options.length > 1) { ask(options); return; }
+  if (options.length) { play(options[0]); return; }
+  on = g.b[sq] * g.side > 0 && sq !== on ? sq : null; render();
+}
+function ask(options) { // which piece should the pawn become?
+  asking = options; promo.innerHTML = ''; promo.hidden = false;
+  for (const m of options.slice().sort((a, b) => b.p - a.p)) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = art(m.p * g.side); b.setAttribute('aria-label', NAMES[m.p]); b.onclick = () => { closeAsk(); play(m); }; promo.append(b); }
+  promo.firstChild.focus();
+}
+function closeAsk() { asking = null; promo.hidden = true; }
+function undo() {
+  if (thinking || !log.length) return; closeAsk();
+  do { const x = log.pop(); Chess.unmake(g, x.m, x.u); } while (mode !== 'two' && g.side === -1 && log.length);
+  legal = Chess.moves(g); over = ''; on = null; save(); render();
+}
+function newGame() { clearTimeout(thinking); thinking = 0; closeAsk(); g = Chess.load(); log = []; legal = Chess.moves(g); over = ''; on = null; save(); render(); }
+addEventListener('keydown', e => {
+  if (e.code === 'Escape') { if (asking) closeAsk(); on = null; render(); return; }
+  const here = Object.keys(squares).find(sq => squares[sq] === document.activeElement), d = { ArrowUp: 16, ArrowDown: -16, ArrowLeft: -1, ArrowRight: 1 }[e.code];
+  if (here !== undefined && d) { e.preventDefault(); squares[+here + d]?.focus(); }
+});
+picker.onchange = () => { mode = picker.value; Arcade.store.set('chess.mode', mode); newGame(); };
+ui.newButton.onclick = newGame; undoButton.onclick = undo;
+const saved = Arcade.store.get('chess.game', null); newGame();
+if (saved?.mode === mode) { // replay the saved moves; stop at anything that isn't legal
+  for (const [f, t, p] of saved.log) { const m = legal.find(x => x.f === f && x.t === t && x.p === p); if (!m) break; apply(m); }
+  save(); if (!over && !mine()) reply(); render();
+}
+</script>
+</body>
+</html>

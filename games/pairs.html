@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pairs</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #c2356c; --ink: #fff; --field: #7d1a42; --field-ink: #fff; --pop: #ffd23f; }
+.board { touch-action: manipulation; container-type: inline-size; }
+.grid { position: absolute; inset: 0; display: grid; gap: 2cqw; grid-template-columns: repeat(var(--cols), 1fr); perspective: 900px; }
+.grid button { position: relative; border: 0; padding: 0; background: none; transform-style: preserve-3d; transition: transform .28s ease-out; }
+.grid button.up { transform: rotateY(180deg); }
+.grid button i { position: absolute; inset: 0; border-radius: 2cqw; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: grid; place-items: center; }
+.grid .back-face { background: #7d1a42; }
+.grid .back-face::after { content: ""; width: 38%; aspect-ratio: 1; border: 1.1cqw solid #c2356c; border-radius: 50%; }
+.grid .front { background: #fff; transform: rotateY(180deg); }
+.grid button.done .front { background: #ffe9a8; }
+.grid svg { width: 66%; height: 66%; }
+@media (hover: hover) { .grid button:not(.up):hover .back-face { background: #651235; } }
+.hint.result { font-size: 19px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .grid button { transition: none; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const SIZES = { small: [4, 3], medium: [4, 5], large: [6, 5] }; // columns, rows
+const ART = { // name: 40x40 drawing
+  sun: '<circle cx="20" cy="20" r="8" fill="#f2a100"/><path d="M20 3v6M20 31v6M3 20h6M31 20h6M8 8l4 4M28 28l4 4M32 8l-4 4M12 28l-4 4" stroke="#f2a100" stroke-width="3.5" stroke-linecap="round"/>',
+  moon: '<path d="M27 4a17 17 0 1 0 9 24A14 14 0 0 1 27 4z" fill="#3c4a9e"/>',
+  heart: '<path d="M20 35C4 24 3 15 6 10c4-6 11-5 14 1 3-6 10-7 14-1 3 5 2 14-14 25z" fill="#d6263f"/>',
+  star: '<path d="M20 3l5 12 13 1-10 8 3 13-11-7-11 7 3-13L2 16l13-1z" fill="#e0a800"/>',
+  drop: '<path d="M20 3c8 11 12 16 12 22a12 12 0 0 1-24 0c0-6 4-11 12-22z" fill="#1c86d1"/>',
+  leaf: '<path d="M6 34C4 14 16 5 36 5c0 20-9 31-28 28" fill="#2e9150"/><path d="M6 35L25 15" stroke="#fff" stroke-width="2.5"/>',
+  bolt: '<path d="M23 2L7 23h11l-3 15 18-22H21z" fill="#f07818"/>',
+  cloud: '<path d="M11 31a8 8 0 0 1 0-16 11 11 0 0 1 20-2 9 9 0 0 1 0 18z" fill="#7a97ad"/>',
+  mushroom: '<path d="M15 21h10l2 15H13z" fill="#d9b88f"/><path d="M3 22C3 0 37 0 37 22z" fill="#c4342b"/><circle cx="14" cy="13" r="3" fill="#fff"/><circle cx="26" cy="15" r="3.6" fill="#fff"/>',
+  fish: '<path d="M3 20c8-13 20-13 26 0-6 13-18 13-26 0z" fill="#12958f"/><path d="M27 20l10-9v18z" fill="#12958f"/><circle cx="11" cy="18" r="2" fill="#fff"/>',
+  cherry: '<path d="M12 27C14 14 20 8 30 4M27 27c0-10 0-15 3-23" fill="none" stroke="#3e7a35" stroke-width="2.5"/><circle cx="11" cy="29" r="7" fill="#b3123a"/><circle cx="27" cy="30" r="7" fill="#b3123a"/>',
+  key: '<circle cx="12" cy="20" r="8" fill="none" stroke="#8a6200" stroke-width="5"/><path d="M20 20h17M31 20v8M36 20v6" stroke="#8a6200" stroke-width="5"/>',
+  flower: '<g fill="#a14ac4"><circle cx="20" cy="9" r="7"/><circle cx="31" cy="17" r="7"/><circle cx="27" cy="30" r="7"/><circle cx="13" cy="30" r="7"/><circle cx="9" cy="17" r="7"/></g><circle cx="20" cy="21" r="6" fill="#ffd23f"/>',
+  house: '<path d="M7 19h26v17H7z" fill="#5b6d86"/><path d="M2 20L20 4l18 16z" fill="#b2472f"/><path d="M16 25h8v11h-8z" fill="#fff"/>',
+  anchor: '<path d="M20 11v25M10 18h20M5 24c1 8 7 12 15 12s14-4 15-12" fill="none" stroke="#1f3558" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="7" r="4" fill="none" stroke="#1f3558" stroke-width="3.5"/>',
+};
+let size = Arcade.store.get('pairs.size', 'small'), cards, open, turns, timer = 0;
+if (!SIZES[size]) size = 'small';
+const ui = Arcade.shell({
+  title: 'Pairs', ratio: 1, stats: { pairs: 'Pairs', turns: 'Turns', best: 'Fewest' }, hint: '',
+  tools: '<select aria-label="Size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select>',
+});
+const layer = document.createElement('div'); layer.className = 'grid'; ui.board.prepend(layer);
+const picker = ui.$('select'); picker.value = size;
+
+function shuffle(list) { for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; } return list; }
+function label(c, i) { c.el.setAttribute('aria-label', `Card ${i + 1}: ${c.up ? c.kind + (c.done ? ', matched' : '') : 'face down'}`); }
+function showStats() {
+  ui.stat('turns', turns); ui.stat('pairs', `${cards.filter(c => c.done).length / 2}/${cards.length / 2}`); ui.stat('best', Arcade.best('pairs-' + size) ?? '–');
+}
+function newGame() {
+  clearTimeout(timer); timer = 0;
+  let [cols, rows] = SIZES[size]; if (innerWidth < innerHeight && cols > rows) [cols, rows] = [rows, cols];
+  ui.board.style.cssText = `--ratio:${cols / rows};--cols:${cols}`;
+  const kinds = shuffle(Object.keys(ART)).slice(0, cols * rows / 2);
+  layer.innerHTML = ''; open = []; turns = 0;
+  cards = shuffle([...kinds, ...kinds]).map((kind, i) => {
+    const el = document.createElement('button'); el.type = 'button'; el.dataset.i = i;
+    el.innerHTML = '<i class="back-face"></i><i class="front"></i>'; layer.append(el);
+    return { kind, el, up: false, done: false };
+  });
+  cards.forEach(label); showStats(); ui.hint.className = 'hint'; ui.hint.textContent = 'Turn over two cards at a time and find every pair in as few turns as you can.';
+}
+function set(c, up) {
+  c.up = up; c.el.classList.toggle('up', up); label(c, cards.indexOf(c));
+  if (up) c.el.lastChild.innerHTML = `<svg viewBox="0 0 40 40" aria-hidden="true">${ART[c.kind]}</svg>`; // only in the page once turned over
+}
+function turnBack() { clearTimeout(timer); timer = 0; open.forEach(c => set(c, false)); open = []; }
+function flip(i) {
+  const c = cards[i];
+  if (c.up && timer === 0) return;
+  if (timer) { turnBack(); if (c.up) return; } // tapping on early skips the wait
+  set(c, true); open.push(c); Arcade.beep(420, 40, { type: 'triangle', vol: 0.06 });
+  if (open.length < 2) return;
+  turns++;
+  if (open[0].kind === open[1].kind) {
+    for (const o of open) { o.done = true; o.el.classList.add('done'); label(o, cards.indexOf(o)); } open = [];
+    Arcade.beep(560, 160, { to: 900, type: 'triangle', vol: 0.08 });
+    if (cards.every(o => o.done)) {
+      const best = Arcade.best('pairs-' + size, turns, true);
+      ui.hint.className = 'hint result'; ui.hint.textContent = `All found in ${turns} turns. ${turns === best ? 'That’s your best yet.' : `Your best is ${best}.`}`;
+    }
+  } else timer = setTimeout(turnBack, 950);
+  showStats();
+}
+layer.addEventListener('click', e => { const b = e.target.closest('button'); if (b) flip(+b.dataset.i); });
+picker.onchange = () => { size = picker.value; Arcade.store.set('pairs.size', size); newGame(); };
+ui.newButton.onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

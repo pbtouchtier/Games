@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four in a Row</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #5b2a9d; --ink: #fff; --field: #33135f; --field-ink: #fff; --pop: #ffd23f; }
+.board { touch-action: manipulation; container-type: inline-size; background: var(--field); border-radius: 14px; overflow: hidden; }
+.grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, 1fr); }
+.grid button { border: 0; padding: 0; background: none; display: flex; flex-direction: column; min-width: 0; }
+.grid span { flex: 1; display: grid; place-items: center; min-height: 0; }
+.grid span::before { content: ""; width: 80%; aspect-ratio: 1; border-radius: 50%; background: #5b2a9d; grid-area: 1/1; }
+.disc { grid-area: 1/1; width: 80%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; animation: fall .32s cubic-bezier(.5, 0, .9, .7); --from: 0; }
+.disc::after { content: ""; width: 44%; aspect-ratio: 1; }
+.disc.p1 { background: #ffd23f; } .disc.p1::after { border-radius: 50%; border: 1.1cqw solid #c99700; }
+.disc.p2 { background: #ff6b5e; } .disc.p2::after { background: #c23628; transform: rotate(45deg) scale(.75); }
+.disc.win { outline: 1cqw solid #fff; }
+.grid button:focus-visible { outline-offset: -4px; }
+@media (hover: hover) { .grid button:not(:disabled):hover { background: #45207d; } }
+.hint { font-size: 17px; } .hint.result { font-size: 20px; font-weight: 700; }
+@keyframes fall { from { transform: translateY(var(--from)); } }
+@media (prefers-reduced-motion: reduce) { .disc { animation: none; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const COLS = 7, ROWS = 6, DEPTH = { easy: 1, medium: 3, hard: 14 };
+const LINES = []; // every possible run of four
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+  const er = r + dr * 3, ec = c + dc * 3;
+  if (er < ROWS && ec >= 0 && ec < COLS) LINES.push([0, 1, 2, 3].map(k => (r + dr * k) * COLS + c + dc * k));
+}
+const THROUGH = Array.from({ length: COLS * ROWS }, (_, i) => LINES.filter(l => l.includes(i)));
+const ORDER = [3, 2, 4, 1, 5, 0, 6];
+let mode = Arcade.store.get('four.mode', 'medium'), cells, turn, starter = 1, over, thinking = 0, wins = [0, 0, 0];
+if (!DEPTH[mode] && mode !== 'two') mode = 'medium';
+
+const rowFor = (b, c) => { for (let r = 0; r < ROWS; r++) if (!b[r * COLS + c]) return r; return -1; }; // row 0 is the bottom
+const winLine = (b, i) => THROUGH[i].find(l => l.every(k => b[k] === b[i]));
+function rate(b, me) {
+  let s = 0;
+  for (const l of LINES) {
+    let mine = 0, theirs = 0;
+    for (const k of l) { if (b[k] === me) mine++; else if (b[k]) theirs++; }
+    if (mine && theirs) continue;
+    s += [0, 1, 6, 30, 0][mine] - [0, 1, 6, 30, 0][theirs];
+  }
+  for (let r = 0; r < ROWS; r++) { const v = b[r * COLS + 3]; if (v) s += v === me ? 3 : -3; }
+  return s;
+}
+let count = 0, stopAt = Infinity;
+function search(b, me, depth, alpha, beta) {
+  if ((++count & 1023) === 0 && performance.now() > stopAt) throw 'time';
+  let any = false;
+  for (const c of ORDER) {
+    const r = rowFor(b, c); if (r < 0) continue;
+    any = true; const i = r * COLS + c; b[i] = me;
+    const v = winLine(b, i) ? 10000 + depth : depth <= 1 ? rate(b, me) : -search(b, 3 - me, depth - 1, -beta, -alpha);
+    b[i] = 0;
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break;
+  }
+  return any ? alpha : 0;
+}
+// Hard looks one move further each pass, and uses the last finished pass when time is up.
+function chooseHard(board, me) {
+  let list = ORDER.filter(c => rowFor(board, c) >= 0);
+  const left = board.filter(v => !v).length; stopAt = performance.now() + 500;
+  try {
+    for (let depth = 2; depth <= Math.min(DEPTH.hard, left); depth++) {
+      const b = board.slice(); let alpha = -1e7, best = list[0];
+      for (const c of list) {
+        const i = rowFor(b, c) * COLS + c; b[i] = me;
+        const v = winLine(b, i) ? 1e6 : -search(b, 3 - me, depth - 1, -1e7, -alpha);
+        b[i] = 0; if (v > alpha) { alpha = v; best = c; }
+      }
+      list = [best, ...list.filter(c => c !== best)];
+      if (Math.abs(alpha) > 5000) break;
+    }
+  } catch (e) { if (e !== 'time') throw e; } finally { stopAt = Infinity; }
+  return list[0];
+}
+function choose(b, me, level) {
+  if (level === 'hard') return chooseHard(b, me);
+  const depth = DEPTH[level]; let best = [], top = -Infinity;
+  for (const c of ORDER) {
+    const r = rowFor(b, c); if (r < 0) continue;
+    const i = r * COLS + c; b[i] = me;
+    const v = winLine(b, i) ? 1e6 : depth <= 1 ? rate(b, me) + Math.random() * 40 : -search(b, 3 - me, depth - 1, -1e7, 1e7);
+    b[i] = 0;
+    if (v > top) { top = v; best = [c]; } else if (v === top) best.push(c);
+  }
+  return best[Math.floor(Math.random() * best.length)];
+}
+
+const ui = Arcade.shell({
+  title: 'Four in a Row', ratio: 7 / 6, stats: { one: 'Yellow', two: 'Red' }, hint: '',
+  tools: `<select aria-label="Opponent"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="two">2 players</option></select>
+    <button type="button" data-act="undo">Undo</button>`,
+});
+const layer = document.createElement('div'); layer.className = 'grid'; ui.board.prepend(layer);
+for (let c = 0; c < COLS; c++) { const b = document.createElement('button'); b.type = 'button'; b.innerHTML = '<span></span>'.repeat(ROWS); b.onclick = () => human(c); layer.append(b); }
+const picker = ui.$('select'), undoButton = ui.$('[data-act=undo]'); picker.value = mode;
+const slot = i => layer.children[i % COLS].children[ROWS - 1 - Math.floor(i / COLS)];
+let moves = [];
+const name = p => mode === 'two' ? (p === 1 ? 'Yellow' : 'Red') : p === 1 ? 'You' : 'The computer';
+
+function status(text, result) { ui.hint.textContent = text; ui.hint.classList.toggle('result', !!result); }
+function refresh() {
+  ui.stat('one', wins[1]); ui.stat('two', wins[2]);
+  undoButton.disabled = !moves.length || !!thinking;
+  [...layer.children].forEach((b, c) => {
+    const held = [0, 1, 2, 3, 4, 5].map(r => cells[r * COLS + c]).filter(Boolean).map(p => p === 1 ? 'yellow' : 'red');
+    b.setAttribute('aria-label', `Column ${c + 1}: ${held.join(', ') || 'empty'}`);
+    b.disabled = over || held.length === ROWS;
+  });
+}
+function prompt() { status(mode === 'two' ? `${name(turn)} to play.` : turn === 1 ? 'Your turn. You are yellow.' : 'The computer is thinking…'); }
+function play(c) {
+  const r = rowFor(cells, c); if (r < 0 || over) return;
+  const i = r * COLS + c; cells[i] = turn; moves.push(i);
+  const d = document.createElement('div'); d.className = 'disc p' + turn; d.style.setProperty('--from', `-${(ROWS - r) * 125}%`); slot(i).append(d);
+  Arcade.beep(turn === 1 ? 300 : 230, 60, { type: 'triangle', vol: 0.08 });
+  const line = winLine(cells, i);
+  if (line) {
+    over = true; wins[turn]++; line.forEach(k => slot(k).firstChild.classList.add('win'));
+    if (mode !== 'two' && turn === 1) Arcade.best('four', (Arcade.best('four') || 0) + 1);
+    status(mode === 'two' ? `${name(turn)} wins!` : turn === 1 ? 'You win!' : 'The computer wins this one.', true);
+    Arcade.beep(520, 400, { to: turn === 1 || mode === 'two' ? 1040 : 200, type: 'triangle', vol: 0.09 });
+  } else if (moves.length === COLS * ROWS) { over = true; status('The board is full. It’s a draw.', true); }
+  else { turn = 3 - turn; prompt(); if (mode !== 'two' && turn === 2) reply(); }
+  refresh();
+}
+function reply() {
+  thinking = setTimeout(() => { const c = choose(cells.slice(), 2, mode); thinking = 0; play(c); }, 420);
+}
+function human(c) { if (!thinking && !over) play(c); }
+function newGame() {
+  clearTimeout(thinking); thinking = 0; cells = Array(COLS * ROWS).fill(0); moves = []; over = false; turn = starter; starter = 3 - starter;
+  layer.querySelectorAll('.disc').forEach(d => d.remove()); prompt(); if (mode !== 'two' && turn === 2) reply(); refresh();
+}
+function undo() {
+  if (thinking || !moves.length) return;
+  if (over) { const last = winLine(cells, moves.at(-1)); if (last) wins[cells[moves.at(-1)]]--; }
+  layer.querySelectorAll('.win').forEach(d => d.classList.remove('win'));
+  do { const i = moves.pop(); turn = cells[i]; cells[i] = 0; slot(i).firstChild.remove(); } while (mode !== 'two' && turn === 2 && moves.length);
+  over = false; prompt(); if (mode !== 'two' && turn === 2) reply(); refresh();
+}
+addEventListener('keydown', e => { const n = /^(Digit|Numpad)([1-7])$/.exec(e.code); if (n && !e.repeat && !e.metaKey && !e.ctrlKey) human(+n[2] - 1); });
+picker.onchange = () => { mode = picker.value; Arcade.store.set('four.mode', mode); wins = [0, 0, 0]; starter = 1; newGame(); };
+ui.newButton.onclick = newGame; undoButton.onclick = undo;
+newGame();
+</script>
+</body>
+</html>

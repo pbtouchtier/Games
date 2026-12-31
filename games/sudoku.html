@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sudoku</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #e4e9f1; --ink: #18233a; --field: #18233a; --field-ink: #fff; --pop: #2f6fe0; --pop-ink: #fff; }
+.board { width: min(100cqw, 100cqh, 640px); container-type: inline-size; background: var(--field); border-radius: 8px; touch-action: manipulation; }
+.grid { position: absolute; inset: 3px; display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); gap: 1px; }
+.grid button { border: 0; padding: 0; background: #fff; color: #1f5fd0; font-size: 6.2cqw; line-height: 1; min-width: 0; display: grid; place-items: center; border-radius: 0; }
+.grid button:nth-child(3n):not(:nth-child(9n)) { margin-right: 2px; }
+.grid button:nth-child(n+19):nth-child(-n+27), .grid button:nth-child(n+46):nth-child(-n+54) { margin-bottom: 2px; }
+.grid .given { color: #18233a; font-weight: 700; }
+.grid .near { background: #edf3fd; } .grid .same { background: #c9dcfa; } .grid .bad { background: #ffd3cd; color: #a81c0c; }
+.grid .on { background: #ffe07a; } .grid .on.bad { background: #ffb38a; } .grid button:focus-visible { outline-offset: -4px; }
+.notes { display: grid; grid-template-columns: repeat(3, 1fr); width: 92%; height: 92%; font-size: 2.7cqw; color: #45526b; font-weight: 400; place-items: center; }
+.keys { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; width: min(100%, 640px); margin: 0 auto; }
+.keys button { height: 50px; padding: 0; border: 0; border-radius: 8px; background: #18233a; color: #fff; font-size: 22px; font-weight: 700; touch-action: manipulation; }
+.keys button.full { opacity: .3; } .keys button:last-child { font-size: 24px; background: #5a6780; }
+.hint.result { font-size: 19px; font-weight: 700; }
+@media (max-width: 760px) { .keys { gap: 4px; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script src="../shared/daily.js"></script>
+<script>
+const CLUES = { daily: 34, easy: 42, medium: 34, hard: 27 }, ALL = 0x1ff;
+const NEAR = Array.from({ length: 81 }, (_, i) => {
+  const r = Math.floor(i / 9), c = i % 9, set = new Set();
+  for (let k = 0; k < 9; k++) { set.add(r * 9 + k); set.add(k * 9 + c); set.add((r - r % 3 + Math.floor(k / 3)) * 9 + c - c % 3 + k % 3); }
+  set.delete(i); return [...set];
+});
+const bits = n => { let k = 0; while (n) { n &= n - 1; k++; } return k; };
+// Counts solutions up to limit, always filling the most constrained square first. Leaves the last one found in out.
+function solve(grid, limit, random, out) {
+  let at = -1, options = 0, fewest = 10;
+  for (let i = 0; i < 81; i++) if (!grid[i]) {
+    let used = 0; for (const n of NEAR[i]) if (grid[n]) used |= 1 << (grid[n] - 1);
+    const free = ALL & ~used, k = bits(free);
+    if (!k) return 0; if (k < fewest) { fewest = k; at = i; options = free; if (k === 1) break; }
+  }
+  if (at < 0) { if (out) grid.forEach((v, i) => { out[i] = v; }); return 1; }
+  const tries = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(v => options & (1 << (v - 1)));
+  if (random) for (let i = tries.length - 1; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [tries[i], tries[j]] = [tries[j], tries[i]]; }
+  let found = 0;
+  for (const v of tries) { grid[at] = v; found += solve(grid, limit - found, random, out); if (found >= limit) break; }
+  grid[at] = 0; return found;
+}
+function generate(clues, random) { // take squares away while the answer stays unique
+  const full = Array(81).fill(0); solve(Array(81).fill(0), 1, random, full);
+  const puzzle = full.slice(), order = full.map((_, i) => i); let left = 81;
+  for (let i = 80; i > 0; i--) { const j = Math.floor(random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; }
+  for (const i of order) {
+    if (left <= clues) break;
+    const v = puzzle[i]; puzzle[i] = 0;
+    if (solve(puzzle.slice(), 2) === 1) left--; else puzzle[i] = v;
+  }
+  return puzzle;
+}
+
+let level = Arcade.store.get('sudoku.level', 'daily'), given, value, notes, spent, done, on = 40, noting = false, past = [];
+if (!CLUES[level]) level = 'daily';
+const ui = Arcade.shell({
+  title: 'Sudoku', ratio: 1, stats: { time: 'Time', best: 'Best' }, hint: '',
+  tools: `<select aria-label="Puzzle"><option value="daily">Daily</option><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+    <button type="button" data-act="notes" aria-pressed="false">Notes</button><button type="button" data-act="undo">Undo</button>`,
+});
+const layer = document.createElement('div'); layer.className = 'grid'; ui.board.prepend(layer);
+const squares = Array.from({ length: 81 }, (_, i) => { const b = document.createElement('button'); b.type = 'button'; b.onclick = () => select(i); layer.append(b); return b; });
+const pad = document.createElement('div'); pad.className = 'keys'; ui.hint.before(pad);
+for (let n = 1; n <= 10; n++) { const b = document.createElement('button'); b.type = 'button'; b.textContent = n < 10 ? n : '⌫'; b.setAttribute('aria-label', n < 10 ? `Enter ${n}` : 'Erase'); b.onclick = () => enter(n % 10); pad.append(b); }
+const picker = ui.$('select'), notesButton = ui.$('[data-act=notes]'), undoButton = ui.$('[data-act=undo]'); picker.value = level;
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const clash = i => value[i] && NEAR[i].some(n => value[n] === value[i]);
+
+function tell(text, result) { ui.hint.textContent = text; ui.hint.classList.toggle('result', !!result); }
+function render() {
+  squares.forEach((b, i) => {
+    const v = value[i], bad = clash(i);
+    b.className = [given[i] && 'given', i === on ? (bad ? 'on bad' : 'on') : bad ? 'bad' : v && v === value[on] ? 'same' : NEAR[on].includes(i) && 'near'].filter(Boolean).join(' ');
+    b.tabIndex = i === on ? 0 : -1;
+    if (v) b.textContent = v; else b.innerHTML = notes[i] ? `<span class="notes">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<span>${notes[i] & (1 << n) ? n : ''}</span>`).join('')}</span>` : '';
+    b.setAttribute('aria-label', `Row ${Math.floor(i / 9) + 1}, column ${i % 9 + 1}: ${v || 'empty'}${given[i] ? ', given' : ''}${bad ? ', clashes' : ''}`);
+  });
+  [...pad.children].forEach((b, k) => b.classList.toggle('full', k < 9 && value.filter(v => v === k + 1).length >= 9));
+  undoButton.disabled = !past.length || done; ui.newButton.disabled = level === 'daily' && done; showTime();
+}
+function showTime() { const best = Arcade.best('sudoku-' + level); ui.stat('time', clock(spent)); ui.stat('best', best === null ? '–' : clock(best)); }
+function save() { Arcade.store.set('sudoku.' + level, { given, value, notes, spent, done, day: Daily.number() }); }
+function select(i) { on = i; render(); }
+function enter(n) {
+  if (done || given[on]) return;
+  if (n === 0 && !value[on] && !notes[on]) return;
+  past.push([value.slice(), notes.slice()]); if (past.length > 200) past.shift();
+  if (n === 0) { value[on] = 0; notes[on] = 0; }
+  else if (noting) { value[on] = 0; notes[on] ^= 1 << n; }
+  else if (value[on] === n) value[on] = 0;
+  else { value[on] = n; notes[on] = 0; for (const k of NEAR[on]) notes[k] &= ~(1 << n); }
+  Arcade.beep(noting ? 500 : 380, 40, { type: 'triangle', vol: 0.06 });
+  if (value.every(Boolean) && !value.some((_, i) => clash(i))) {
+    done = true; const t = Math.max(1, Math.floor(spent)), best = Arcade.best('sudoku-' + level, t, true);
+    tell(`Solved in ${clock(t)}. ${t === best ? 'That’s your best yet.' : `Your best is ${clock(best)}.`}${level === 'daily' ? ' There’s a new one tomorrow.' : ''}`, true);
+    Arcade.beep(520, 450, { to: 1040, type: 'triangle', vol: 0.09 });
+  }
+  save(); render();
+}
+function start(fresh) {
+  const saved = Arcade.store.get('sudoku.' + level, null); past = [];
+  if (!fresh && saved?.value?.length === 81 && (level !== 'daily' || saved.day === Daily.number())) ({ given, value, notes, spent, done } = saved);
+  else {
+    given = generate(CLUES[level], level === 'daily' ? Daily.random(Daily.number()) : Math.random);
+    value = given.slice(); notes = Array(81).fill(0); spent = 0; done = false;
+  }
+  tell(done ? (level === 'daily' ? 'Solved. There’s a new daily puzzle tomorrow.' : 'Solved. Press New game for another.') : 'Pick a square, then a number. Clashing numbers turn red. Your puzzle is saved as you go.', done);
+  ui.newButton.textContent = level === 'daily' ? 'Restart' : 'New game'; // there is only one daily puzzle
+  save(); render();
+}
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === 'SELECT') return;
+  const n = /^(Digit|Numpad)(\d)$/.exec(e.code), r = Math.floor(on / 9), c = on % 9;
+  const to = { ArrowLeft: r * 9 + (c + 8) % 9, ArrowRight: r * 9 + (c + 1) % 9, ArrowUp: (on + 72) % 81, ArrowDown: (on + 9) % 81 }[e.code];
+  if (n) enter(+n[2]); else if (e.code === 'Backspace' || e.code === 'Delete') enter(0); else if (e.code === 'KeyN' && !e.repeat) notesButton.click();
+  else if (to !== undefined) { e.preventDefault(); select(to); squares[to].focus(); }
+});
+notesButton.onclick = () => { noting = !noting; notesButton.setAttribute('aria-pressed', noting); };
+undoButton.onclick = () => { if (past.length && !done) { [value, notes] = past.pop(); save(); render(); } };
+picker.onchange = () => { save(); level = picker.value; Arcade.store.set('sudoku.level', level); start(); };
+ui.newButton.onclick = () => start(true);
+setInterval(() => { if (!done && !document.hidden) { spent++; showTime(); if (spent % 5 === 0) save(); } }, 1000);
+addEventListener('pagehide', save);
+start();
+</script>
+</body>
+</html>

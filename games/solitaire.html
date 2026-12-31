@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solitaire</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #7a1f33; --ink: #fff; --field: #561021; --field-ink: #fff; --pop: #ffd23f; }
+.board { width: min(100cqw, 860px, 100cqh * 1.2); height: 100cqh; aspect-ratio: auto; }
+.table { position: absolute; inset: 0; }
+.slot, .card { position: absolute; left: 0; top: 0; width: var(--cw); height: var(--ch); border-radius: calc(var(--cw) * .09); padding: 0; }
+.slot { border: 2px solid #a9485d; background: none; color: #c06a7d; font-size: calc(var(--cw) * .55); line-height: 1; display: grid; place-items: center; }
+.card { border: 0; background: #fff; color: #1d1d26; box-shadow: 0 0 0 1px #3a0a16; transition: transform .16s ease-out; touch-action: none; font-variant-emoji: text; }
+.card.red { color: #c21f2e; } .card.held { transition: none; }
+.card.down { background: repeating-linear-gradient(45deg, #2f5d8c 0 6px, #3b6fa5 6px 12px); box-shadow: 0 0 0 1px #3a0a16, inset 0 0 0 calc(var(--cw) * .06) #fff; }
+.card.down * { visibility: hidden; }
+.card b { position: absolute; left: 8%; top: 4%; font-size: calc(var(--cw) * .37); line-height: 1; letter-spacing: -.06em; }
+.card i { position: absolute; right: 7%; top: 5%; font-style: normal; font-size: calc(var(--cw) * .32); line-height: 1; }
+.card em { position: absolute; inset: auto 0 6% 0; text-align: center; font-style: normal; font-size: calc(var(--cw) * .62); line-height: 1; }
+.hint.result { font-size: 19px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const SUITS = ['♠\uFE0E', '♥\uFE0E', '♣\uFE0E', '♦\uFE0E'], NAMES = ['spades', 'hearts', 'clubs', 'diamonds'];
+const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+let draw = Arcade.store.get('solitaire.draw', 1) === 3 ? 3 : 1;
+let stock, waste, found, tab, moves, spent, over, past, drag = null, size = {}, finishing = 0;
+
+const ui = Arcade.shell({
+  title: 'Solitaire', ratio: 1, stats: { moves: 'Moves', time: 'Time', best: 'Best' }, hint: '',
+  tools: `<select aria-label="Cards to draw"><option value="1">Draw 1</option><option value="3">Draw 3</option></select><button type="button" data-act="undo">Undo</button>`,
+});
+const layer = document.createElement('div'); layer.className = 'table'; ui.board.prepend(layer);
+const picker = ui.$('select'), undoButton = ui.$('[data-act=undo]'); picker.value = draw;
+const slots = Array.from({ length: 12 }, (_, i) => { // 0 stock, 1-4 suits, 5-11 columns
+  const el = document.createElement(i ? 'div' : 'button'); el.className = 'slot'; el.textContent = i === 0 ? '↻' : i < 5 ? SUITS[i - 1] : ''; layer.append(el); return el;
+});
+slots[0].type = 'button'; slots[0].setAttribute('aria-label', 'Turn the used cards back over'); slots[0].onclick = () => deal();
+const cards = Array.from({ length: 52 }, (_, id) => {
+  const s = Math.floor(id / 13), r = id % 13 + 1, el = document.createElement('button');
+  el.type = 'button'; el.innerHTML = `<b>${RANKS[r]}</b><i>${SUITS[s]}</i><em>${SUITS[s]}</em>`; layer.append(el);
+  const c = { id, s, r, red: s % 2 === 1, up: false, el, x: -1, y: -1 };
+  el.addEventListener('pointerdown', e => grab(e, c));
+  el.addEventListener('click', e => { if (e.detail === 0) tap(c); }); // keyboard
+  return c;
+});
+const piles = () => [stock, waste, ...found, ...tab];
+const home = c => piles().find(p => p.includes(c));
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+
+const fitsFound = c => found[c.s].length === c.r - 1;
+const fitsTab = (c, p) => p.length ? p.at(-1).up && p.at(-1).red !== c.red && p.at(-1).r === c.r + 1 : c.r === 13;
+
+function measure() {
+  const w = ui.board.clientWidth, h = ui.board.clientHeight, gap = Math.max(4, w * 0.014), cw = (w - gap * 6) / 7;
+  size = { h, gap, cw, ch: cw * 1.42 };
+  layer.style.setProperty('--cw', cw + 'px'); layer.style.setProperty('--ch', size.ch + 'px'); render();
+}
+function put(el, x, y) { el.style.transform = `translate(${x}px, ${y}px)`; }
+function render() {
+  if (!stock) return;
+  const { h, gap, cw, ch } = size, col = i => i * (cw + gap), y0 = ch + gap * 2.5;
+  put(slots[0], col(0), 0); found.forEach((_, i) => put(slots[i + 1], col(i + 3), 0)); tab.forEach((_, i) => put(slots[i + 5], col(i), y0));
+  const place = (c, x, y, z) => {
+    if (drag?.cards.includes(c)) return;
+    const moved = Math.abs(c.x - x) + Math.abs(c.y - y) > 1;
+    c.x = x; c.y = y; put(c.el, x, y); c.el.className = `card${c.red ? ' red' : ''}${c.up ? '' : ' down'}`;
+    c.el.style.zIndex = moved ? 200 + z : z; if (moved) setTimeout(() => { if (!drag?.cards.includes(c)) c.el.style.zIndex = z; }, 180);
+    c.el.setAttribute('aria-label', c.up ? `${RANKS[c.r]} of ${NAMES[c.s]}` : 'Face-down card');
+  };
+  stock.forEach((c, i) => place(c, col(0), 0, i));
+  const fan = Math.min(draw, waste.length); // the last cards turned over sit side by side
+  waste.forEach((c, i) => place(c, col(1) + Math.max(0, i - (waste.length - fan)) * cw * 0.34, 0, 60 + i));
+  found.forEach((p, f) => p.forEach((c, i) => place(c, col(f + 3), 0, i)));
+  tab.forEach((p, t) => {
+    const downs = p.filter(c => !c.up).length, need = downs * ch * 0.14 + Math.max(0, p.length - downs - 1) * ch * 0.32;
+    const k = Math.min(1, (h - y0 - ch) / (need || 1)); let y = y0;
+    p.forEach((c, i) => { place(c, col(t), y, 100 + i); y += ch * (c.up ? 0.32 : 0.14) * k; });
+  });
+  const best = Arcade.best('solitaire');
+  ui.stat('moves', moves); ui.stat('time', clock(spent)); ui.stat('best', best === null ? '–' : clock(best));
+  undoButton.disabled = !past.length || over;
+}
+const snapshot = () => piles().map(p => p.map(c => [c.id, c.up]));
+function remember() { past.push(snapshot()); if (past.length > 300) past.shift(); moves++; }
+function undo() {
+  if (!past.length || over) return;
+  const read = p => p.map(([id, up]) => { cards[id].up = up; return cards[id]; }), all = past.pop().map(read);
+  stock = all[0]; waste = all[1]; found = all.slice(2, 6); tab = all.slice(6); moves++; Arcade.beep(260, 50); render();
+}
+function deal() {
+  if (over || (!stock.length && !waste.length)) return;
+  remember();
+  if (!stock.length) { stock = waste.reverse(); waste = []; stock.forEach(c => { c.up = false; }); }
+  else for (let i = 0; i < draw && stock.length; i++) { const c = stock.pop(); c.up = true; waste.push(c); }
+  Arcade.beep(340, 35, { type: 'triangle', vol: 0.06 }); render();
+}
+function shift(from, index, to) {
+  remember(); to.push(...from.splice(index));
+  if (tab.includes(from) && from.length) from.at(-1).up = true;
+  Arcade.beep(found.includes(to) ? 620 : 300, 60, { type: 'triangle', vol: 0.07 }); render(); check();
+}
+function check() {
+  if (found.every(p => p.length === 13)) {
+    over = true; const t = Math.max(1, spent), best = Arcade.best('solitaire', t, true);
+    ui.hint.className = 'hint result'; ui.hint.textContent = `You won in ${clock(t)} and ${moves} moves. ${t === best ? 'That’s your best yet.' : `Your best is ${clock(best)}.`}`;
+    Arcade.beep(520, 500, { to: 1040, type: 'triangle', vol: 0.09 }); render(); return;
+  }
+  // Nothing hidden any more: the rest plays itself.
+  if (!finishing && !stock.length && !waste.length && tab.every(p => p.every(c => c.up))) finishing = setInterval(() => {
+    const p = tab.find(q => q.length && fitsFound(q.at(-1)));
+    if (!p || over) { clearInterval(finishing); finishing = 0; } else shift(p, p.length - 1, found[p.at(-1).s]);
+  }, 110);
+}
+function tap(c) { // move the card somewhere sensible
+  const p = home(c), i = p.indexOf(c);
+  if (over) return;
+  if (p === stock) { deal(); return; }
+  if (!c.up || (p === waste && i < p.length - 1) || found.includes(p)) return;
+  if (i === p.length - 1 && fitsFound(c)) { shift(p, i, found[c.s]); return; }
+  const to = tab.find(q => q !== p && q.length && fitsTab(c, q)) || ((p === waste || i > 0) && c.r === 13 && tab.find(q => !q.length));
+  if (to) shift(p, i, to); else Arcade.beep(150, 60);
+}
+function grab(e, c) {
+  if (over || finishing || e.button) return;
+  const p = home(c), i = p.indexOf(c);
+  drag = { c, p, i, x: e.clientX, y: e.clientY, live: false, id: e.pointerId, cards: [], can: p !== stock && c.up && (tab.includes(p) || i === p.length - 1) };
+}
+addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.live) {
+    if (!drag.can || Math.hypot(dx, dy) < 7) return;
+    drag.live = true; drag.cards = drag.p.slice(drag.i); drag.cards.forEach((c, k) => { c.el.classList.add('held'); c.el.style.zIndex = 500 + k; });
+  }
+  drag.cards.forEach(c => put(c.el, c.x + dx, c.y + dy));
+});
+addEventListener('pointerup', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag, { cw, ch, gap } = size; drag = null;
+  if (!d.live) { if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) tap(d.c); return; }
+  const x = d.c.x + e.clientX - d.x, y = d.c.y + e.clientY - d.y;
+  d.cards.forEach((c, k) => { c.x = x; c.y = y + k; });
+  const options = tab.map((p, t) => ({ p, d: Math.abs(x - t * (cw + gap)) })).filter(o => o.p !== d.p && o.d < cw * 0.8 && y > ch * 0.45 && fitsTab(d.c, o.p)).sort((a, b) => a.d - b.d);
+  if (options.length) shift(d.p, d.i, options[0].p);
+  else if (y < ch * 0.8 && x > 2.4 * (cw + gap) && d.cards.length === 1 && !found.includes(d.p) && fitsFound(d.c)) shift(d.p, d.i, found[d.c.s]);
+  else render();
+});
+addEventListener('pointercancel', () => { if (drag) { drag = null; render(); } });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT' || e.altKey) return;
+  if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); undo(); return; }
+  if (e.metaKey || e.ctrlKey || e.repeat) return;
+  if (e.code === 'KeyU') undo(); if (e.code === 'KeyD') deal();
+});
+function newGame() {
+  clearInterval(finishing); finishing = 0; drag = null;
+  const deck = cards.slice(); for (let i = 51; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+  deck.forEach(c => { c.up = false; }); found = [[], [], [], []]; waste = []; past = []; moves = spent = 0; over = false;
+  tab = Array.from({ length: 7 }, (_, t) => { const p = deck.splice(0, t + 1); p.at(-1).up = true; return p; }); stock = deck;
+  ui.hint.className = 'hint'; ui.hint.textContent = 'Tap a card to move it, or drag it. Tap the deck to draw. Not every deal can be won.'; render();
+}
+picker.onchange = () => { draw = +picker.value; Arcade.store.set('solitaire.draw', draw); newGame(); };
+ui.newButton.onclick = newGame; undoButton.onclick = undo;
+setInterval(() => { if (moves && !over && !document.hidden) { spent++; ui.stat('time', clock(spent)); } }, 1000);
+newGame(); new ResizeObserver(measure).observe(ui.board); measure();
+</script>
+</body>
+</html>

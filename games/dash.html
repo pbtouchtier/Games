@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dash</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #f08a3c; --ink: #2b1200; --field: #ffd9a8; --field-ink: #2b1200; --pop: #8c2f1b; --pop-ink: #fff; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+// Upright phones get a taller, narrower field so the runner isn't tiny.
+const tall = matchMedia('(pointer: coarse) and (orientation: portrait)').matches;
+const W = tall ? 480 : 820, H = tall ? 540 : 440, GROUND = H - 70, X = tall ? 70 : 110, TOP_SPEED = tall ? 500 : 640;
+const KINDS = [ // width, height, height above ground
+  { w: 34, h: 34, up: 0 }, { w: 26, h: 62, up: 0 }, { w: 84, h: 30, up: 0 }, { w: 36, h: 26, up: 92, fly: true },
+];
+let runner, things, coins, dust, dist, bonus, speed, clock, nextIn, pushing;
+
+function jump() {
+  if (runner.jumps >= 2) return;
+  runner.v = runner.jumps ? -650 : -760; runner.jumps++; pushing = true;
+  Arcade.beep(runner.jumps === 2 ? 440 : 330, 110, { to: 700, type: 'triangle', vol: 0.07 });
+}
+function addThing() {
+  const kind = KINDS[Math.floor(Math.random() * (dist > 1500 ? 4 : dist > 600 ? 3 : 2))];
+  things.push({ ...kind, x: W + 20 });
+  const gap = speed * (0.95 + Math.random() * 0.7);
+  if (Math.random() < 0.5) for (let i = 0; i < 3; i++) coins.push({ x: W + 20 + kind.w + gap / 2 + i * 34 - 34, y: GROUND - (i === 1 ? 118 : 104) });
+  nextIn = gap + kind.w;
+}
+const total = () => Math.floor(dist / 10) + bonus;
+
+const game = Arcade.canvasGame({
+  id: 'dash', title: 'Dash', width: W, height: H,
+  stats: { score: 'Score', best: 'Best' },
+  intro: 'Jump the rocks, but stay on the ground when a bird flies past. Hold for a higher jump, and jump again in mid-air.',
+  hint: 'Space, ↑ or click to jump. Hold to go higher. P to pause.', touchHint: 'Tap to jump, hold to go higher, tap again in the air.',
+  keys: ['Space', 'ArrowUp', 'KeyW'],
+  press: jump,
+  pointer(type) { if (type === 'pointerdown') jump(); if (type === 'pointerup') pushing = false; },
+  reset() {
+    runner = { y: GROUND, v: 0, jumps: 0 }; things = []; coins = []; dust = []; dist = bonus = clock = 0;
+    speed = tall ? 270 : 330; nextIn = 260; pushing = false;
+    game.ui.stat('score', 0); game.ui.stat('best', Arcade.best('dash') ?? 0);
+  },
+  update(dt) {
+    clock += dt; speed = Math.min(TOP_SPEED, speed + 6 * dt); dist += speed * dt;
+    const holding = pushing || ['Space', 'ArrowUp', 'KeyW'].some(k => game.held.has(k));
+    if (!holding && runner.v < -320) runner.v = -320; // letting go early makes a short hop
+    if (runner.v >= 0) pushing = false;
+    runner.v += 2300 * dt; runner.y += runner.v * dt;
+    if (runner.y >= GROUND) {
+      if (runner.jumps) for (let i = 0; i < 5; i++) dust.push({ x: X + Math.random() * 20, y: GROUND, vx: -80 - Math.random() * 90, vy: -Math.random() * 70, left: 0.35 });
+      runner.y = GROUND; runner.v = 0; runner.jumps = 0;
+    }
+    if ((nextIn -= speed * dt) <= 0) addThing();
+    for (const t of things) t.x -= (t.fly ? speed * 1.12 : speed) * dt;
+    for (const c of coins) {
+      c.x -= speed * dt;
+      if (Math.abs(c.x - X - 14) < 26 && Math.abs(c.y - runner.y + 22) < 34) { c.x = -99; bonus += 10; Arcade.beep(900, 90, { to: 1400, type: 'triangle', vol: 0.06 }); }
+    }
+    for (const p of dust) { p.left -= dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    things = things.filter(t => t.x > -100); coins = coins.filter(c => c.x > -20); dust = dust.filter(p => p.left > 0);
+    game.ui.stat('score', total());
+    // The hit box is a little smaller than the drawing, so near misses count as misses.
+    if (things.some(t => t.x + 5 < X + 25 && t.x + t.w - 5 > X + 3 && runner.y > GROUND - t.up - t.h + 6 && runner.y - 40 < GROUND - t.up - 4)) {
+      const best = Arcade.best('dash', total() || null) ?? 0;
+      game.ui.stat('best', best); Arcade.beep(200, 400, { type: 'sawtooth', to: 40 });
+      game.over('Tripped!', `${total()} points. ${total() === best ? 'That’s your best yet.' : `Your best is ${best}.`}`);
+    }
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#ffd9a8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#fff1dc'; ctx.beginPath(); ctx.arc(W * 0.74, H * 0.3, 46, 0, 7); ctx.fill();
+    for (const [color, rate, h, step] of [['#f9bd84', 0.12, 150, 260], ['#ee9a5b', 0.3, 84, 190]]) {
+      ctx.fillStyle = color; const off = (dist * rate) % step;
+      for (let x = -off - step; x < W + step; x += step) { ctx.beginPath(); ctx.moveTo(x, GROUND); ctx.lineTo(x + step * 0.22, GROUND - h); ctx.lineTo(x + step * 0.62, GROUND - h); ctx.lineTo(x + step * 0.86, GROUND); ctx.fill(); }
+    }
+    ctx.fillStyle = '#8c2f1b'; ctx.fillRect(0, GROUND, W, H - GROUND);
+    ctx.fillStyle = '#a84428'; for (let x = -(dist % 90); x < W; x += 90) { ctx.fillRect(x, GROUND + 16, 34, 5); ctx.fillRect(x + 48, GROUND + 38, 22, 5); }
+    for (const c of coins) { ctx.fillStyle = '#fff6d8'; ctx.strokeStyle = '#b06a00'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(c.x, c.y, 9 * Math.abs(Math.cos(clock * 4)) + 1.5, 10, 0, 0, 7); ctx.fill(); ctx.stroke(); }
+    for (const t of things) {
+      const y = GROUND - t.up;
+      ctx.fillStyle = '#4a1a10'; ctx.beginPath();
+      if (t.fly) { // a bird
+        const f = Math.sin(clock * 16) * 11;
+        ctx.ellipse(t.x + 20, y - 12, 16, 8, 0, 0, 7); ctx.moveTo(t.x + 6, y - 14); ctx.lineTo(t.x - 6, y - 12); ctx.lineTo(t.x + 6, y - 8);
+        ctx.moveTo(t.x + 14, y - 14); ctx.lineTo(t.x + 24, y - 16 - f); ctx.lineTo(t.x + 30, y - 13);
+      } else { ctx.moveTo(t.x, y); ctx.lineTo(t.x + t.w * 0.14, y - t.h * 0.7); ctx.lineTo(t.x + t.w * 0.42, y - t.h); ctx.lineTo(t.x + t.w * 0.78, y - t.h * 0.86); ctx.lineTo(t.x + t.w, y); }
+      ctx.fill();
+    }
+    ctx.fillStyle = '#c9653f'; for (const p of dust) ctx.fillRect(p.x, p.y - 3, 5, 5);
+    const y = runner.y, stride = runner.jumps ? 0.7 : Math.sin(clock * speed / 17);
+    ctx.strokeStyle = '#0f4a58'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.moveTo(X + 10, y - 14); ctx.lineTo(X + 10 + stride * 9, y - 4); ctx.moveTo(X + 19, y - 14); ctx.lineTo(X + 19 - stride * 9, y - 4); ctx.stroke();
+    ctx.fillStyle = '#12788f'; ctx.beginPath(); ctx.roundRect(X, y - 44, 29, 33, 10); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X + 21, y - 33, 5.5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2b1200'; ctx.beginPath(); ctx.arc(X + 23, y - 33, 2.6, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#c22f1b'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(X + 3, y - 22); ctx.lineTo(X - 12, y - 24 + Math.sin(clock * 14) * 4); ctx.stroke();
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five Letters</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #bcd63a; --ink: #1f2600; --field: #1f2600; --field-ink: #fff; --pop: #1f2600; --pop-ink: #fff; }
+.board { width: min(100cqw, 100cqh * var(--ratio), 380px); container-type: inline-size; }
+.grid { position: absolute; inset: 0; display: grid; grid-template: repeat(6, 1fr) / repeat(5, 1fr); gap: 1.8cqw; }
+.grid div { display: grid; place-items: center; border-radius: 1.6cqw; background: #d6e97c; font-size: 10.5cqw; font-weight: 700; line-height: 1; text-transform: uppercase; }
+.grid .typed { box-shadow: inset 0 0 0 .8cqw #1f2600; }
+.hit { background: #14663a !important; color: #fff !important; } .close { background: #ffb02e !important; color: #1f2600; box-shadow: inset 0 0 0 .8cqw #1f2600; border-radius: 50% !important; } .miss { background: #59633a !important; color: #fff !important; }
+.grid .turn { animation: turn .4s backwards; } .grid .shake { animation: shake .3s; }
+@keyframes turn { from { transform: scaleY(0); } } @keyframes shake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.keys { display: grid; gap: 6px; width: min(100%, 520px); margin: 0 auto; }
+.keys div { display: flex; gap: 5px; justify-content: center; }
+.keys button { flex: 1; max-width: 48px; height: 50px; padding: 0; border: 0; border-radius: 6px; background: #fff; color: #1f2600; font-size: 17px; font-weight: 700; text-transform: uppercase; touch-action: manipulation; }
+.keys button.close { border-radius: 14px !important; box-shadow: inset 0 0 0 2px #1f2600; }
+.keys button.wide { flex: 1.6; max-width: 80px; font-size: 14px; text-transform: none; }
+.hint { font-size: 16px; } .hint.result { font-size: 18px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .grid div { animation: none !important; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script src="../shared/daily.js"></script>
+<script src="../shared/words.js"></script>
+<script>
+let mode = 'daily', answer, guesses, typed, done;
+const ui = Arcade.shell({
+  title: 'Five Letters', ratio: 5 / 6, stats: { won: 'Won', streak: 'Streak' }, hint: '',
+  tools: '<button type="button" data-act="share">Share</button>',
+});
+const layer = document.createElement('div'); layer.className = 'grid'; layer.innerHTML = '<div></div>'.repeat(30); ui.board.prepend(layer);
+const keys = document.createElement('div'); keys.className = 'keys'; ui.hint.before(keys);
+for (const row of ['qwertyuiop', 'asdfghjkl', '>zxcvbnm<']) {
+  const line = document.createElement('div'); keys.append(line);
+  for (const k of row) {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k;
+    b.textContent = k === '>' ? 'Enter' : k === '<' ? '⌫' : k; if (k === '>' || k === '<') { b.className = 'wide'; b.setAttribute('aria-label', k === '>' ? 'Enter' : 'Delete'); }
+    b.onclick = e => { type(k); if (e.detail) b.blur(); }; line.append(b);
+  }
+}
+const shareButton = ui.$('[data-act=share]'), record = Arcade.store.get('words.record', { won: 0, streak: 0, last: null });
+if (record.last !== null && record.last < Daily.number() - 1) record.streak = 0; // missed a day
+
+function mark(guess, target) { // exact places first, then each leftover letter can be used once
+  const out = Array(5).fill('miss'), spare = {};
+  for (let i = 0; i < 5; i++) if (guess[i] === target[i]) out[i] = 'hit'; else spare[target[i]] = (spare[target[i]] || 0) + 1;
+  for (let i = 0; i < 5; i++) if (out[i] === 'miss' && spare[guess[i]]) { out[i] = 'close'; spare[guess[i]]--; }
+  return out;
+}
+function tell(text, result) { ui.hint.textContent = text; ui.hint.classList.toggle('result', !!result); }
+function render(turnRow = -1) {
+  const best = {}, rank = { miss: 1, close: 2, hit: 3 };
+  [...layer.children].forEach((el, i) => {
+    const r = Math.floor(i / 5), c = i % 5, word = guesses[r];
+    if (word) {
+      const m = mark(word, answer)[c]; el.textContent = word[c]; el.className = m + (r === turnRow ? ' turn' : ''); el.style.animationDelay = `${c * 90}ms`;
+      el.setAttribute('aria-label', `${word[c]}, ${{ hit: 'right place', close: 'wrong place', miss: 'not in the word' }[m]}`);
+      if ((rank[best[word[c]]] || 0) < rank[m]) best[word[c]] = m;
+    } else { const ch = r === guesses.length ? typed[c] || '' : ''; el.textContent = ch; el.className = ch ? 'typed' : ''; el.removeAttribute('aria-label'); }
+  });
+  keys.querySelectorAll('button').forEach(b => { if (!b.classList.contains('wide')) b.className = best[b.dataset.k] || ''; });
+  ui.stat('won', record.won); ui.stat('streak', record.streak); shareButton.disabled = !done;
+  ui.newButton.textContent = mode === 'daily' && !done ? 'Practice' : mode === 'daily' ? 'Play another' : 'New word';
+}
+function finish(won) {
+  done = true; const today = Daily.number();
+  if (mode === 'daily' && record.last !== today) {
+    record.streak = won ? (record.last === today - 1 ? record.streak : 0) + 1 : 0; record.last = today; if (won) record.won++;
+    Arcade.store.set('words.record', record); Arcade.best('words', record.streak || null);
+  }
+  Arcade.beep(won ? 520 : 240, 400, { to: won ? 1040 : 90, type: 'triangle', vol: 0.09 });
+}
+function verdict() {
+  const won = guesses.at(-1) === answer;
+  tell(won ? `${['First go!', 'Brilliant!', 'Great!', 'Nicely done!', 'Got it!', 'Just in time!'][guesses.length - 1]}${mode === 'daily' ? ' A new word arrives tomorrow.' : ''}` : `The word was ${answer.toUpperCase()}.${mode === 'daily' ? ' A new word arrives tomorrow.' : ''}`, true);
+}
+function type(k) {
+  if (done) return;
+  if (k === '<') typed = typed.slice(0, -1);
+  else if (k === '>') {
+    const row = [...layer.children].slice(guesses.length * 5, guesses.length * 5 + 5);
+    if (typed.length < 5 || !GUESSES.has(typed)) {
+      tell(typed.length < 5 ? 'That needs five letters.' : `“${typed.toUpperCase()}” isn’t in the word list.`); Arcade.beep(160, 90);
+      row.forEach(el => { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }); return;
+    }
+    guesses.push(typed); typed = ''; Arcade.beep(420, 60, { type: 'triangle', vol: 0.07 });
+    const won = guesses.at(-1) === answer;
+    if (won || guesses.length === 6) { finish(won); verdict(); } else tell(`${6 - guesses.length} ${guesses.length === 5 ? 'try' : 'tries'} left.`);
+    if (mode === 'daily') Arcade.store.set('words.daily', { day: Daily.number(), guesses });
+    render(guesses.length - 1); return;
+  } else if (typed.length < 5) typed += k;
+  render();
+}
+function start(next) {
+  mode = next; typed = ''; guesses = []; done = false;
+  if (mode === 'daily') {
+    const day = Daily.number(), saved = Arcade.store.get('words.daily', null);
+    answer = ANSWERS[((day % ANSWERS.length) + ANSWERS.length) % ANSWERS.length];
+    if (saved?.day === day) { guesses = saved.guesses; done = guesses.length === 6 || guesses.at(-1) === answer; }
+  } else answer = ANSWERS[Math.floor(Math.random() * ANSWERS.length)];
+  if (done) verdict(); else tell(mode === 'daily' ? 'Today’s word: green is the right place, an orange circle is the wrong place.' : 'Practice word. This one doesn’t count towards your streak.');
+  render();
+}
+async function share() {
+  const won = guesses.at(-1) === answer, icon = { hit: '🟩', close: '🟠', miss: '⬛' };
+  const text = `Five Letters ${mode === 'daily' ? '#' + Daily.number() : 'practice'} ${won ? guesses.length : 'X'}/6\n${guesses.map(g => mark(g, answer).map(m => icon[m]).join('')).join('\n')}\n${location.href}`;
+  try {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ text });
+    else { await navigator.clipboard.writeText(text); tell('Result copied. Paste it anywhere.', true); }
+  } catch (e) { if (e.name !== 'AbortError') tell('Sharing isn’t available in this browser.', true); }
+}
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Enter' && e.target.closest?.('button, a')) return;
+  if (e.key === 'Enter') { e.preventDefault(); type('>'); } else if (e.key === 'Backspace') type('<'); else if (/^[a-z]$/i.test(e.key)) type(e.key.toLowerCase());
+});
+ui.newButton.onclick = () => start('practice'); shareButton.onclick = share;
+start('daily');
+</script>
+</body>
+</html>
