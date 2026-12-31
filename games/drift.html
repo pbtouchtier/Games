@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #262a35; --ink: #fff; --field: #101218; --field-ink: #fff; --pop: #ff8a3d; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+// Upright phones get a tall field so the ship isn't tiny.
+const tall = matchMedia('(pointer: coarse) and (orientation: portrait)').matches;
+const W = tall ? 560 : 800, H = tall ? 760 : 600, SIZES = { 3: [46, 20], 2: [26, 50], 1: [14, 100] }; // size: [radius, points]
+const rand = (a, b) => a + Math.random() * (b - a);
+let ship, rocks, shots, bits, saucer, saucerIn, lives, score, wave, nextLife, reload, gap, note, thrusting;
+
+function rock(size, x, y) {
+  const r = SIZES[size][0], angle = rand(0, 7), v = rand(35, 75) * (1 + (3 - size) * 0.45) * (1 + wave * 0.07), n = 11;
+  return { size, x, y, r, vx: Math.cos(angle) * v, vy: Math.sin(angle) * v, a: rand(0, 7), spin: rand(-1.2, 1.2),
+    shape: Array.from({ length: n }, (_, i) => [i / n * Math.PI * 2, r * rand(0.74, 1.08)]) };
+}
+function newWave() {
+  wave++;
+  rocks = Array.from({ length: Math.min(3 + wave, 11) }, () => {
+    let x, y; do { x = rand(0, W); y = rand(0, H); } while (Math.hypot(x - ship.x, y - ship.y) < 190);
+    return rock(3, x, y);
+  });
+  note = { text: `Wave ${wave}`, left: 1.6 };
+}
+function newShip() { ship = { x: W / 2, y: H / 2, vx: 0, vy: 0, a: -Math.PI / 2, safe: 2.5, dead: 0 }; }
+function wrap(o, m) { // leave one edge, come back on the opposite one
+  if (o.x < -m) o.x = W + m; else if (o.x > W + m) o.x = -m;
+  if (o.y < -m) o.y = H + m; else if (o.y > H + m) o.y = -m;
+}
+function burst(x, y, n, color, v = 150) {
+  for (let i = 0; i < n; i++) { const a = rand(0, 7), s = rand(0.2, 1) * v; bits.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, left: rand(0.3, 0.9), color }); }
+}
+function shoot(from, a, v, foe) {
+  shots.push({ x: from.x + Math.cos(a) * 18, y: from.y + Math.sin(a) * 18, foe, left: 1.05,
+    vx: Math.cos(a) * v + (foe ? 0 : from.vx * 0.5), vy: Math.sin(a) * v + (foe ? 0 : from.vy * 0.5) });
+}
+function points(n) {
+  score += n;
+  if (score >= nextLife) { nextLife += 5000; lives++; note = { text: 'Extra ship', left: 1.6 }; Arcade.beep(600, 300, { to: 1200, type: 'triangle', vol: 0.08 }); }
+}
+function split(k) {
+  rocks.splice(rocks.indexOf(k), 1); points(SIZES[k.size][1]);
+  if (k.size > 1) rocks.push(rock(k.size - 1, k.x, k.y), rock(k.size - 1, k.x, k.y));
+  burst(k.x, k.y, 5 + k.size * 3, '#fff'); Arcade.beep(60 + (4 - k.size) * 50, 200, { type: 'sawtooth', to: 30, vol: 0.06 });
+}
+function crash() {
+  ship.dead = 1.4; lives--; burst(ship.x, ship.y, 34, '#ff8a3d', 230);
+  Arcade.beep(300, 600, { type: 'sawtooth', to: 30, vol: 0.07 });
+}
+function popSaucer() { burst(saucer.x, saucer.y, 24, '#ff8a3d'); saucer = null; saucerIn = rand(14, 24); }
+const near = (a, b, d) => Math.hypot(a.x - b.x, a.y - b.y) < d;
+
+const game = Arcade.canvasGame({
+  id: 'drift', title: 'Drift', width: W, height: H,
+  stats: { lives: 'Ships', score: 'Score', best: 'Best' },
+  intro: 'Break big rocks into small ones and clear them all. You keep gliding out here, so turn around and thrust to brake.',
+  hint: '← → turn, ↑ thrust, Space fire (hold to keep firing), P pause.',
+  touchHint: 'Hold Fire to keep shooting.',
+  keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space'],
+  pad: [['←', 'ArrowLeft', 'Turn left'], ['→', 'ArrowRight', 'Turn right'], ['Go', 'ArrowUp', 'Thrust'], ['Fire', 'Space']],
+  reset() {
+    rocks = []; shots = []; bits = []; saucer = null; saucerIn = 18; lives = 3; score = 0; wave = 0;
+    nextLife = 5000; reload = 0; gap = 0; thrusting = false; newShip(); newWave();
+    game.ui.stat('score', 0); game.ui.stat('lives', 3); game.ui.stat('best', Arcade.best('drift') ?? 0);
+  },
+  update(dt) {
+    const down = (...codes) => codes.some(c => game.held.has(c));
+    reload -= dt; thrusting = false;
+    if (ship.dead > 0) {
+      if ((ship.dead -= dt) <= 0) {
+        if (lives <= 0) {
+          const best = Arcade.best('drift', score); game.ui.stat('best', best);
+          ship.dead = 1;
+          return game.over('No ships left', `${score} points on wave ${wave}. ${score && score === best ? 'That’s your best yet.' : `Your best is ${best}.`}`);
+        }
+        newShip();
+      }
+    } else {
+      ship.safe = Math.max(0, ship.safe - dt);
+      ship.a += (down('ArrowRight', 'KeyD') - down('ArrowLeft', 'KeyA')) * 4.3 * dt;
+      thrusting = down('ArrowUp', 'KeyW');
+      if (thrusting) { ship.vx += Math.cos(ship.a) * 330 * dt; ship.vy += Math.sin(ship.a) * 330 * dt; }
+      const v = Math.hypot(ship.vx, ship.vy), drag = Math.exp(-0.35 * dt) * (v > 420 ? 420 / v : 1);
+      ship.vx *= drag; ship.vy *= drag; ship.x += ship.vx * dt; ship.y += ship.vy * dt; wrap(ship, 14);
+      if (down('Space') && reload <= 0) { reload = 0.2; shoot(ship, ship.a, 560); Arcade.beep(880, 70, { to: 300 }); }
+    }
+
+    for (const k of rocks) { k.x += k.vx * dt; k.y += k.vy * dt; k.a += k.spin * dt; wrap(k, k.r); }
+
+    if (!saucer && (saucerIn -= dt) <= 0) {
+      const right = Math.random() < 0.5;
+      saucer = { x: right ? -20 : W + 20, y: rand(60, H - 60), vx: right ? 115 : -115, fire: 1, t: 0 };
+    }
+    if (saucer) {
+      saucer.t += dt; saucer.x += saucer.vx * dt; saucer.y += Math.sin(saucer.t * 2) * 50 * dt;
+      if ((saucer.fire -= dt) <= 0 && ship.dead <= 0) {
+        saucer.fire = Math.max(0.8, 1.6 - wave * 0.08);
+        shoot(saucer, Math.atan2(ship.y - saucer.y, ship.x - saucer.x) + rand(-0.22, 0.22), 270, true);
+        Arcade.beep(500, 120, { to: 900 });
+      }
+      if (saucer.x < -30 || saucer.x > W + 30) { saucer = null; saucerIn = rand(14, 24); }
+    }
+
+    for (const s of shots) {
+      s.x += s.vx * dt; s.y += s.vy * dt; s.left -= dt; wrap(s, 2);
+      const hit = rocks.find(k => near(s, k, k.r + 2));
+      if (hit) { s.left = 0; if (!s.foe) split(hit); }
+      else if (!s.foe && saucer && near(s, saucer, 20)) {
+        s.left = 0; points(200); popSaucer(); Arcade.beep(200, 400, { to: 900, vol: 0.05 });
+      } else if (s.foe && ship.dead <= 0 && !ship.safe && near(s, ship, 12)) { s.left = 0; crash(); }
+    }
+    shots = shots.filter(s => s.left > 0);
+    if (ship.dead <= 0 && !ship.safe) {
+      const hit = rocks.find(k => near(ship, k, k.r + 8));
+      if (hit) { split(hit); crash(); }
+      else if (saucer && near(ship, saucer, 26)) { popSaucer(); crash(); }
+    }
+    for (const p of bits) { p.x += p.vx * dt; p.y += p.vy * dt; p.left -= dt; }
+    bits = bits.filter(p => p.left > 0);
+    if (note && (note.left -= dt) <= 0) note = null;
+    if (!rocks.length && !saucer && lives > 0 && (gap += dt) > 1.2) { gap = 0; newWave(); }
+    game.ui.stat('score', score); game.ui.stat('lives', lives);
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#101218'; ctx.fillRect(0, 0, W, H);
+    ctx.lineJoin = 'round'; ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.fillStyle = '#1c2029';
+    for (const k of rocks) {
+      ctx.beginPath();
+      for (const [a, r] of k.shape) ctx.lineTo(k.x + Math.cos(a + k.a) * r, k.y + Math.sin(a + k.a) * r);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    if (saucer) {
+      const { x, y } = saucer; ctx.strokeStyle = '#ff8a3d'; ctx.beginPath();
+      ctx.moveTo(x - 20, y + 2); ctx.lineTo(x - 8, y - 6); ctx.lineTo(x - 5, y - 13); ctx.lineTo(x + 5, y - 13); ctx.lineTo(x + 8, y - 6);
+      ctx.lineTo(x + 20, y + 2); ctx.lineTo(x + 9, y + 10); ctx.lineTo(x - 9, y + 10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x - 20, y + 2); ctx.lineTo(x + 20, y + 2); ctx.stroke();
+    }
+    for (const s of shots) { ctx.fillStyle = s.foe ? '#ff8a3d' : '#fff'; ctx.beginPath(); ctx.arc(s.x, s.y, 3, 0, 7); ctx.fill(); }
+    for (const p of bits) { ctx.globalAlpha = Math.min(1, p.left * 2); ctx.fillStyle = p.color; ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3); }
+    ctx.globalAlpha = 1;
+    if (ship.dead <= 0) {
+      ctx.save(); ctx.translate(ship.x, ship.y); ctx.rotate(ship.a);
+      if (ship.safe) ctx.globalAlpha = 0.55 + 0.4 * Math.sin(ship.safe * 14);
+      ctx.strokeStyle = '#fff'; ctx.fillStyle = '#101218';
+      ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-11, 10); ctx.lineTo(-6, 0); ctx.lineTo(-11, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (thrusting) { ctx.strokeStyle = '#ff8a3d'; ctx.beginPath(); ctx.moveTo(-9, 5); ctx.lineTo(-rand(16, 24), 0); ctx.lineTo(-9, -5); ctx.stroke(); }
+      ctx.restore();
+    }
+    if (note) {
+      ctx.globalAlpha = Math.min(1, note.left * 2); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
+      ctx.font = '700 40px Futura, sans-serif'; ctx.fillText(note.text, W / 2, 130); ctx.globalAlpha = 1;
+    }
+  },
+});
+</script>
+</body>
+</html>

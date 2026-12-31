@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stackfall</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #2447c9; --ink: #fff; --field: #13246e; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const COLS = 10, ROWS = 20, C = 30, W = COLS * C, SIDE = 126, H = ROWS * C;
+const SHAPES = {
+  I: ['....', 'XXXX', '....', '....'], O: ['XX', 'XX'], T: ['.X.', 'XXX', '...'],
+  S: ['.XX', 'XX.', '...'], Z: ['XX.', '.XX', '...'], J: ['X..', 'XXX', '...'], L: ['..X', 'XXX', '...'],
+};
+const COLORS = { I: '#7fdcff', O: '#ffd23f', T: '#c79bff', S: '#5fe0a0', Z: '#ff7bac', J: '#ffffff', L: '#ff9b52' };
+const KICKS = [[0, 0], [-1, 0], [1, 0], [0, -1], [-1, -1], [1, -1], [-2, 0], [2, 0], [0, -2]];
+const POINTS = [0, 100, 300, 500, 800], NAMES = ['', '', 'Double', 'Triple', 'Quad!'];
+let grid, piece, bag, queue, stash, canStash, score, lines, level, fall, rest, nudges, slide, clearing, note;
+
+const matrix = kind => SHAPES[kind].map(r => [...r].map(ch => ch === 'X'));
+const rotate = (m, way) => m.map((_, r) => m.map((_, c) => way > 0 ? m[m.length - 1 - c][r] : m[c][m.length - 1 - r]));
+const cells = (p, dx = 0, dy = 0) => p.m.flatMap((row, r) => row.flatMap((on, c) => on ? [[p.x + c + dx, p.y + r + dy]] : []));
+const fits = (p, dx = 0, dy = 0) => cells(p, dx, dy).every(([x, y]) => x >= 0 && x < COLS && y < ROWS && (y < 0 || !grid[y][x]));
+const gravity = () => Math.pow(0.8 - Math.min(level - 1, 19) * 0.007, level - 1); // seconds per row
+
+function nextKind() { // shuffled bag of all seven, so no long droughts
+  if (!bag.length) {
+    bag = Object.keys(SHAPES);
+    for (let i = bag.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [bag[i], bag[j]] = [bag[j], bag[i]]; }
+  }
+  return bag.pop();
+}
+function spawn(kind) {
+  if (!kind) { queue.push(nextKind()); kind = queue.shift(); }
+  const m = matrix(kind);
+  piece = { kind, m, x: Math.floor((COLS - m.length) / 2), y: kind === 'I' ? -1 : 0 };
+  fall = rest = nudges = 0;
+  if (!fits(piece)) {
+    const best = Arcade.best('stackfall', score);
+    game.ui.stat('best', best);
+    Arcade.beep(260, 500, { type: 'sawtooth', to: 50 });
+    game.over('Stacked to the top', `${score} points and ${lines} lines. ${score && score === best ? 'That’s your best yet.' : `Your best is ${best}.`}`);
+  }
+}
+// Moving a landed piece restarts its lock timer, up to 15 times.
+function touched() { if (nudges < 15) { nudges++; rest = 0; } }
+function shift(dx) {
+  if (!piece || !fits(piece, dx)) return;
+  piece.x += dx; touched(); Arcade.beep(200, 20);
+}
+function spin(way) {
+  if (!piece) return;
+  const turned = { ...piece, m: rotate(piece.m, way) };
+  const kick = KICKS.find(([dx, dy]) => fits(turned, dx, dy));
+  if (!kick) return;
+  piece = { ...turned, x: piece.x + kick[0], y: piece.y + kick[1] };
+  touched(); Arcade.beep(380, 35);
+}
+function landing() { let n = 0; while (fits(piece, 0, n + 1)) n++; return n; }
+function drop() {
+  if (!piece) return;
+  const n = landing();
+  piece.y += n; score += n * 2; lock();
+}
+function hold() {
+  if (!piece || !canStash) return;
+  const old = stash; stash = piece.kind; spawn(old); canStash = false; Arcade.beep(500, 50);
+}
+function lock() {
+  for (const [x, y] of cells(piece)) if (y >= 0) grid[y][x] = piece.kind;
+  piece = null; canStash = true; Arcade.beep(130, 70);
+  const full = grid.flatMap((row, y) => row.every(Boolean) ? [y] : []);
+  if (!full.length) return spawn();
+  score += POINTS[full.length] * level; lines += full.length;
+  const was = level; level = 1 + Math.floor(lines / 10);
+  if (level > was) note = { text: `Level ${level}`, left: 1.2 };
+  else if (NAMES[full.length]) note = { text: NAMES[full.length], left: 1 };
+  Arcade.beep(440, 160 + full.length * 50, { to: 440 + full.length * 220, type: 'triangle', vol: 0.08 });
+  clearing = { rows: full, left: 0.22 };
+}
+function block(ctx, x, y, size, color) {
+  ctx.fillStyle = color; ctx.beginPath(); ctx.roundRect(x + 1, y + 1, size - 2, size - 2, size * 0.13); ctx.fill();
+}
+function preview(ctx, kind, cx, cy, dim) {
+  const m = matrix(kind).filter(r => r.some(Boolean)), s = 20, width = kind === 'I' ? 4 : kind === 'O' ? 2 : 3;
+  ctx.globalAlpha = dim ? 0.4 : 1;
+  m.forEach((row, r) => row.forEach((on, c) => on && block(ctx, cx + (c - width / 2) * s, cy + (r - m.length / 2) * s, s, COLORS[kind])));
+  ctx.globalAlpha = 1;
+}
+
+const game = Arcade.canvasGame({
+  id: 'stackfall', title: 'Stackfall', width: W + SIDE, height: H,
+  stats: { level: 'Level', lines: 'Lines', score: 'Score', best: 'Best' },
+  intro: 'Fill whole rows to clear them. Clearing four at once pays the most, and every ten lines speeds things up.',
+  hint: '← → move, ↑ or X turn, Z turn back, ↓ soft drop, Space hard drop, C hold, P pause.',
+  touchHint: 'Hold ← or → to slide quickly.',
+  keys: ['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'KeyX', 'KeyZ', 'KeyC', 'Space'],
+  pad: [['←', 'ArrowLeft', 'Left'], ['→', 'ArrowRight', 'Right'], ['↻', 'ArrowUp', 'Turn'], ['↓', 'ArrowDown', 'Soft drop'], ['Drop', 'Space'], ['Hold', 'KeyC']],
+  press(code) {
+    if (code === 'ArrowLeft' || code === 'ArrowRight') { const dx = code === 'ArrowLeft' ? -1 : 1; shift(dx); slide = { code, dx, wait: 0.16 }; }
+    if (code === 'ArrowUp' || code === 'KeyX') spin(1);
+    if (code === 'KeyZ') spin(-1);
+    if (code === 'KeyC') hold();
+    if (code === 'Space') drop();
+  },
+  reset() {
+    grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+    bag = []; queue = [nextKind(), nextKind(), nextKind()]; stash = null; canStash = true;
+    score = lines = 0; level = 1; slide = clearing = note = null; spawn();
+    game.ui.stat('best', Arcade.best('stackfall') ?? 0);
+    game.ui.stat('score', 0); game.ui.stat('lines', 0); game.ui.stat('level', 1);
+  },
+  update(dt) {
+    if (note && (note.left -= dt) <= 0) note = null;
+    if (slide && !game.held.has(slide.code)) slide = null;
+    if (slide && (slide.wait -= dt) <= 0) { slide.wait += 0.04; shift(slide.dx); }
+    if (clearing) {
+      if ((clearing.left -= dt) <= 0) {
+        const kept = grid.filter((_, y) => !clearing.rows.includes(y));
+        grid = [...Array.from({ length: ROWS - kept.length }, () => Array(COLS).fill(null)), ...kept];
+        clearing = null; spawn();
+      }
+    } else if (piece) {
+      const soft = game.held.has('ArrowDown'), pace = soft ? Math.min(0.04, gravity()) : gravity();
+      fall += dt;
+      while (fall >= pace && fits(piece, 0, 1)) { fall -= pace; piece.y++; rest = 0; if (soft) score++; }
+      if (!fits(piece, 0, 1)) { fall = 0; if ((rest += dt) > 0.5) lock(); }
+    }
+    game.ui.stat('score', score); game.ui.stat('lines', lines); game.ui.stat('level', level);
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#13246e'; ctx.fillRect(0, 0, W + SIDE, H);
+    ctx.fillStyle = '#1b3088'; ctx.fillRect(W, 0, SIDE, H);
+    ctx.fillStyle = '#1d3189';
+    for (let x = 1; x < COLS; x++) ctx.fillRect(x * C - 0.5, 0, 1, H);
+    for (let y = 1; y < ROWS; y++) ctx.fillRect(0, y * C - 0.5, W, 1);
+    grid.forEach((row, y) => row.forEach((k, x) => {
+      if (k) block(ctx, x * C, y * C, C, clearing?.rows.includes(y) ? '#fff' : COLORS[k]);
+    }));
+    if (clearing) {
+      const w = W * (1 - clearing.left / 0.22); ctx.fillStyle = '#13246e';
+      for (const y of clearing.rows) ctx.fillRect((W - w) / 2, y * C, w, C);
+    }
+    if (piece) {
+      const n = landing();
+      ctx.strokeStyle = COLORS[piece.kind]; ctx.lineWidth = 2; ctx.globalAlpha = 0.6;
+      if (n) for (const [x, y] of cells(piece, 0, n)) { ctx.beginPath(); ctx.roundRect(x * C + 3, y * C + 3, C - 6, C - 6, 3); ctx.stroke(); }
+      ctx.globalAlpha = 1;
+      for (const [x, y] of cells(piece)) block(ctx, x * C, y * C, C, COLORS[piece.kind]);
+    }
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.font = '700 17px Futura, sans-serif';
+    const mid = W + SIDE / 2;
+    ctx.fillText('Next', mid, 30); ctx.fillText('Hold', mid, 300);
+    queue.forEach((k, i) => preview(ctx, k, mid, 80 + i * 66));
+    if (stash) preview(ctx, stash, mid, 348, !canStash);
+    if (note) {
+      ctx.globalAlpha = Math.min(1, note.left * 2); ctx.font = '700 40px Futura, sans-serif';
+      ctx.lineWidth = 8; ctx.lineJoin = 'round'; ctx.strokeStyle = '#13246e'; ctx.fillStyle = '#fff';
+      ctx.strokeText(note.text, W / 2, 200); ctx.fillText(note.text, W / 2, 200); ctx.globalAlpha = 1;
+    }
+  },
+});
+</script>
+</body>
+</html>

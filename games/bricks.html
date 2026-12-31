@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brick Breaker</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #c23a26; --ink: #fff; --field: #3a0f0a; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const W = 640, H = 720, BW = 58, BH = 24, GAP = 4, LEFT = 12, TOP = 70, R = 8, PADDLE_Y = H - 44;
+// Digits are how many hits a brick takes.
+const LEVELS = [
+  ['1111111111', '1111111111', '1111111111', '1111111111'],
+  ['..222222..', '.11111111.', '1111111111', '.11111111.', '..111111..'],
+  ['3.1.3.1.3.', '.1.2.1.2.1', '2.1.2.1.2.', '.1.2.1.2.1', '3.1.3.1.3.'],
+  ['2222222222', '1........1', '1.333333.1', '1.311113.1', '1.333333.1', '1........1', '1111111111'],
+  ['...3333...', '..322223..', '.32111123.', '3211111123', '.32111123.', '..322223..', '...3333...'],
+];
+const COLORS = { 1: '#ffb59f', 2: '#ffd23f', 3: '#ffffff' };
+const POWERS = {
+  W: ['#6fe3a5', 'Wide paddle'], M: ['#ffd23f', 'Three balls'], S: ['#8fd0ff', 'Slow ball'], L: ['#ff9ccb', 'Extra life'],
+};
+let bricks, balls, drops, bits, paddle, lives, level, score, wide, slow, speed, note;
+
+function loadLevel() {
+  bricks = LEVELS[(level - 1) % LEVELS.length].flatMap((row, r) => [...row].flatMap((ch, c) =>
+    ch === '.' ? [] : [{ x: LEFT + c * (BW + GAP), y: TOP + r * (BH + GAP), hp: +ch }]));
+  speed = 370 + Math.min(level - 1, 8) * 28;
+  drops = []; wide = slow = 0;
+  serve();
+}
+function serve() {
+  balls = [{ stuck: true, x: paddle.x, y: PADDLE_Y - R, vx: 0, vy: 0 }];
+}
+function launch() {
+  for (const b of balls) if (b.stuck) {
+    b.stuck = false; aim(b, (Math.random() - 0.5) * 0.7); Arcade.beep(440, 60);
+  }
+}
+const aim = (b, angle) => { b.vx = Math.sin(angle); b.vy = -Math.cos(angle); }; // unit vector, 0 = straight up
+const say = text => { note = { text, left: 1.4 }; };
+
+function hitBrick(b) {
+  return bricks.find(k => b.x + R > k.x && b.x - R < k.x + BW && b.y + R > k.y && b.y - R < k.y + BH);
+}
+function damage(k) {
+  score += 10 * level;
+  for (let i = 0; i < 6; i++) bits.push({
+    x: k.x + Math.random() * BW, y: k.y + Math.random() * BH, vx: (Math.random() - 0.5) * 220,
+    vy: -Math.random() * 120, left: 0.5, color: COLORS[k.hp],
+  });
+  Arcade.beep(420 + k.hp * 120, 60);
+  if (--k.hp) return;
+  bricks.splice(bricks.indexOf(k), 1);
+  if (Math.random() < 0.14) {
+    const kind = Math.random() < 0.1 ? 'L' : 'WMS'[Math.floor(Math.random() * 3)];
+    drops.push({ x: k.x + BW / 2, y: k.y + BH / 2, kind });
+  }
+}
+function moveBall(b, dist) {
+  // Short steps, one axis at a time, so a fast ball can't tunnel and we know which side it hit.
+  const steps = Math.ceil(dist / 5), d = dist / steps;
+  for (let i = 0; i < steps; i++) {
+    b.x += b.vx * d;
+    if (b.x < R || b.x > W - R) { b.x = Math.max(R, Math.min(W - R, b.x)); b.vx *= -1; Arcade.beep(240, 30); }
+    let k = hitBrick(b);
+    if (k) { b.x -= b.vx * d; b.vx *= -1; damage(k); }
+    b.y += b.vy * d;
+    if (b.y < R) { b.y = R; b.vy = Math.abs(b.vy); Arcade.beep(240, 30); }
+    k = hitBrick(b);
+    if (k) { b.y -= b.vy * d; b.vy *= -1; damage(k); }
+    if (b.vy > 0 && b.y + R >= PADDLE_Y && b.y < PADDLE_Y + 12 && Math.abs(b.x - paddle.x) < paddle.w / 2 + R) {
+      b.y = PADDLE_Y - R;
+      aim(b, Math.max(-1, Math.min(1, (b.x - paddle.x) / (paddle.w / 2))) * 1.05); // edge hits leave at a steeper slant
+      Arcade.beep(330, 50);
+    }
+  }
+}
+function collect(kind) {
+  score += 25; say(POWERS[kind][1]); Arcade.beep(500, 200, { to: 1000, type: 'triangle', vol: 0.08 });
+  if (kind === 'W') wide = 14;
+  if (kind === 'S') slow = 9;
+  if (kind === 'L') lives++;
+  if (kind === 'M' && balls.length) {
+    const from = balls[0], angle = Math.atan2(from.vx, -from.vy);
+    for (const spread of [-0.35, 0.35]) { const b = { x: from.x, y: from.y }; aim(b, angle + spread); balls.push(b); }
+  }
+}
+function showStats() {
+  game.ui.stat('score', score); game.ui.stat('lives', lives); game.ui.stat('level', level);
+}
+
+const game = Arcade.canvasGame({
+  id: 'bricks', title: 'Brick Breaker', width: W, height: H,
+  stats: { level: 'Level', lives: 'Lives', score: 'Score', best: 'Best' },
+  intro: 'Keep the ball up and clear every brick. Yellow bricks take two hits, white ones take three.',
+  hint: 'Mouse or arrow keys to move. Click or Space to launch. P to pause.',
+  touchHint: 'Drag to move the paddle. Lift your finger to launch.',
+  keys: ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space'],
+  press(code) { if (code === 'Space') launch(); },
+  pointer(type, x) { paddle.x = x; if (type === 'pointerup') launch(); },
+  reset() {
+    paddle = { x: W / 2, w: 104 }; lives = 3; level = 1; score = 0; bits = []; note = null;
+    loadLevel(); showStats(); game.ui.stat('best', Arcade.best('bricks') ?? 0);
+  },
+  update(dt) {
+    const held = game.held;
+    const push = (held.has('ArrowRight') || held.has('KeyD')) - (held.has('ArrowLeft') || held.has('KeyA'));
+    wide = Math.max(0, wide - dt); slow = Math.max(0, slow - dt);
+    paddle.w += ((wide ? 164 : 104) - paddle.w) * Math.min(1, dt * 12);
+    paddle.x = Math.max(paddle.w / 2, Math.min(W - paddle.w / 2, paddle.x + push * 640 * dt));
+    if (balls.some(b => !b.stuck)) speed += dt * 2.5; // long rallies slowly speed up
+    for (const b of balls) {
+      if (b.stuck) { b.x = paddle.x; b.y = PADDLE_Y - R; } else moveBall(b, speed * (slow ? 0.62 : 1) * dt);
+    }
+    balls = balls.filter(b => b.y < H + R);
+    for (const d of drops) {
+      d.y += 170 * dt;
+      if (d.y > PADDLE_Y - 12 && d.y < PADDLE_Y + 22 && Math.abs(d.x - paddle.x) < paddle.w / 2 + 16) { d.y = H * 2; collect(d.kind); }
+    }
+    drops = drops.filter(d => d.y < H + 20);
+    for (const p of bits) { p.left -= dt; p.vy += 500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    bits = bits.filter(p => p.left > 0);
+    if (note && (note.left -= dt) <= 0) note = null;
+
+    if (!bricks.length) {
+      score += 100 * level; level++; loadLevel(); say(`Level ${level}`);
+      Arcade.beep(520, 300, { to: 1040, type: 'triangle', vol: 0.08 });
+    } else if (!balls.length) {
+      lives--; Arcade.beep(260, 350, { type: 'sawtooth', to: 60 });
+      if (lives) { drops = []; wide = slow = 0; serve(); }
+    }
+    showStats();
+    if (!lives) {
+      const best = Arcade.best('bricks', score);
+      game.ui.stat('best', best);
+      game.over('Out of lives', `${score} points on level ${level}. ${score && score === best ? 'That’s your best yet.' : `Your best is ${best}.`}`);
+    }
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#3a0f0a'; ctx.fillRect(0, 0, W, H);
+    for (const k of bricks) { ctx.fillStyle = COLORS[k.hp]; ctx.beginPath(); ctx.roundRect(k.x, k.y, BW, BH, 3); ctx.fill(); }
+    for (const p of bits) { ctx.globalAlpha = p.left * 2; ctx.fillStyle = p.color; ctx.fillRect(p.x - 3, p.y - 3, 6, 6); }
+    ctx.globalAlpha = 1; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const d of drops) {
+      ctx.fillStyle = POWERS[d.kind][0]; ctx.beginPath(); ctx.roundRect(d.x - 19, d.y - 12, 38, 24, 12); ctx.fill();
+      ctx.fillStyle = '#3a0f0a'; ctx.font = '700 16px Futura, sans-serif'; ctx.fillText(d.kind, d.x, d.y + 1);
+    }
+    ctx.fillStyle = wide ? POWERS.W[0] : '#ff7a5e';
+    ctx.beginPath(); ctx.roundRect(paddle.x - paddle.w / 2, PADDLE_Y, paddle.w, 14, 7); ctx.fill();
+    ctx.fillStyle = slow ? POWERS.S[0] : '#fff';
+    for (const b of balls) { ctx.beginPath(); ctx.arc(b.x, b.y, R, 0, 7); ctx.fill(); }
+    if (note) {
+      ctx.globalAlpha = Math.min(1, note.left * 2); ctx.fillStyle = '#fff';
+      ctx.font = '700 34px Futura, sans-serif'; ctx.fillText(note.text, W / 2, H * 0.62); ctx.globalAlpha = 1;
+    }
+  },
+});
+</script>
+</body>
+</html>

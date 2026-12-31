@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2048</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #f2b21b; --ink: #2b1d00; --field: #b97f00; --field-ink: #fff; --pop: #2b1d00; --pop-ink: #fff; }
+.board { width: min(100cqw, 100cqh, 620px); container-type: inline-size; background: var(--field); border-radius: 14px; }
+.grid { position: absolute; inset: 1.2cqw; }
+.slot, .tile { position: absolute; width: 25%; height: 25%; padding: 1.2cqw; transform: translate(calc(var(--c) * 100%), calc(var(--r) * 100%)); }
+.tile { transition: transform .11s ease-out; }
+.slot::before { content: ""; display: block; height: 100%; border-radius: 2cqw; background: #cf9410; }
+.tile span {
+  display: grid; place-items: center; height: 100%; border-radius: 2cqw;
+  background: var(--face); color: var(--text); font-weight: 700; font-size: var(--size); font-variant-numeric: tabular-nums;
+}
+.tile.new span { animation: appear .16s .06s backwards; }
+.tile.joined span { animation: join .18s; }
+.overlay { background: rgb(43 29 0 / .82); border-radius: 14px; }
+.overlay button { background: #ffd566; color: #2b1d00; }
+@keyframes appear { from { transform: scale(0); } }
+@keyframes join { 40% { transform: scale(1.12); } }
+@media (prefers-reduced-motion: reduce) { .tile { transition: none; } .tile span { animation: none !important; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const DIRS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };
+const FACES = { // value: [tile, text]
+  2: ['#fff6df', '#2b1d00'], 4: ['#ffe3a3', '#2b1d00'], 8: ['#ff9d5c', '#2b1d00'], 16: ['#f2683c', '#2b1d00'],
+  32: ['#d63b2f', '#fff'], 64: ['#c22f4e', '#fff'], 128: ['#a02a6b', '#fff'], 256: ['#7a2c86', '#fff'],
+  512: ['#55309b', '#fff'], 1024: ['#2f3aa8', '#fff'], 2048: ['#101a5c', '#ffd566'],
+};
+let tiles = [], score = 0, won = false, past = [];
+
+const ui = Arcade.shell({
+  title: '2048', ratio: 1, stats: { score: 'Score', best: 'Best' },
+  tools: '<button type="button" data-act="undo">Undo</button>',
+  hint: 'Arrow keys or WASD to slide. Matching tiles join. Your game is saved as you play.',
+  touchHint: 'Swipe to slide. Matching tiles join.',
+});
+const layer = document.createElement('div');
+layer.className = 'grid';
+layer.innerHTML = Array.from({ length: 16 }, (_, i) => `<div class="slot" style="--r:${i >> 2};--c:${i % 4}"></div>`).join('');
+ui.board.prepend(layer);
+const undoButton = ui.$('[data-act=undo]');
+
+const at = (r, c) => tiles.find(t => t.r === r && t.c === c);
+const snapshot = () => ({ score, won, tiles: tiles.map(({ v, r, c }) => ({ v, r, c })) });
+
+function paint(t) {
+  const [face, text] = FACES[t.v] || ['#08102e', '#ffd566'], digits = String(t.v).length;
+  t.el.style.setProperty('--face', face); t.el.style.setProperty('--text', text);
+  t.el.style.setProperty('--size', [0, 11, 10, 8.4, 6.6, 5.4][Math.min(digits, 5)] + 'cqw');
+  t.el.firstChild.textContent = t.v;
+}
+function place(t) { t.el.style.setProperty('--r', t.r); t.el.style.setProperty('--c', t.c); }
+function add(v, r, c, fresh) {
+  const el = document.createElement('div');
+  el.className = fresh ? 'tile new' : 'tile'; el.innerHTML = '<span></span>';
+  const t = { v, r, c, el };
+  paint(t); place(t); layer.append(el); tiles.push(t);
+}
+function addRandom() {
+  const free = [];
+  for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) if (!at(r, c)) free.push([r, c]);
+  const [r, c] = free[Math.floor(Math.random() * free.length)];
+  add(Math.random() < 0.9 ? 2 : 4, r, c, true);
+}
+function refresh() {
+  ui.stat('score', score); ui.stat('best', Arcade.best('merge', score || null) ?? 0);
+  undoButton.disabled = !past.length;
+  Arcade.store.set('merge.game', snapshot());
+}
+function load(s) {
+  layer.querySelectorAll('.tile').forEach(el => el.remove());
+  tiles = []; ({ score, won } = s);
+  for (const t of s.tiles) add(t.v, t.r, t.c);
+  ui.hide(); refresh();
+}
+function newGame() {
+  past = []; load({ score: 0, won: false, tiles: [] });
+  addRandom(); addRandom(); refresh();
+}
+function undo() { if (past.length) load(past.pop()); }
+const stuck = () => tiles.length === 16 && !tiles.some(t => at(t.r, t.c + 1)?.v === t.v || at(t.r + 1, t.c)?.v === t.v);
+function gameOver() {
+  ui.show('No moves left', `You scored ${score}. Undo steps back if you want another go at it.`, 'New game', newGame, 500);
+}
+
+function move(code) {
+  const [dr, dc] = DIRS[code], before = snapshot();
+  let moved = false, biggest = 0;
+  for (let i = 0; i < 4; i++) {
+    // k counts away from the wall the tiles are sliding towards
+    const spot = k => dc ? [i, dc > 0 ? 3 - k : k] : [dr > 0 ? 3 - k : k, i];
+    const line = [0, 1, 2, 3].map(k => at(...spot(k)));
+    let next = 0, last = null; // last: tile that can still be joined this move
+    line.forEach((t, k) => {
+      if (!t) return;
+      if (last && last.v === t.v) {
+        last.v *= 2; score += last.v; biggest = Math.max(biggest, last.v); moved = true;
+        t.r = last.r; t.c = last.c; place(t);
+        tiles.splice(tiles.indexOf(t), 1);
+        const keep = last, gone = t.el;
+        setTimeout(() => {
+          gone.remove(); paint(keep);
+          keep.el.className = 'tile'; void keep.el.offsetWidth; keep.el.className = 'tile joined';
+        }, 100);
+        last = null;
+      } else {
+        [t.r, t.c] = spot(next); place(t);
+        if (next !== k) moved = true;
+        next++; last = t;
+      }
+    });
+  }
+  if (!moved) return;
+  past.push(before); if (past.length > 20) past.shift();
+  addRandom(); refresh();
+  Arcade.beep(biggest ? 200 + Math.log2(biggest) * 60 : 160, biggest ? 90 : 35, { type: 'triangle', vol: 0.07 });
+  if (biggest >= 2048 && !won) {
+    won = true; refresh();
+    ui.show('You made 2048!', 'Stop here, or see how much higher you can go.', 'Keep going', () => { if (stuck()) gameOver(); }, 500);
+  } else if (stuck()) gameOver();
+}
+
+const playing = () => ui.$('.overlay').hidden;
+addEventListener('keydown', e => {
+  const code = WASD[e.code] || e.code;
+  if (e.metaKey || e.ctrlKey || e.altKey || !DIRS[code] || !playing()) return;
+  e.preventDefault(); if (!e.repeat) move(code);
+});
+Arcade.swipe(ui.board, code => playing() && move(code));
+ui.newButton.onclick = newGame;
+undoButton.onclick = undo;
+
+const saved = Arcade.store.get('merge.game', null);
+if (saved?.tiles?.length) { load(saved); if (stuck()) gameOver(); } else newGame();
+</script>
+</body>
+</html>

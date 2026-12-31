@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minesweeper</title>
+<link rel="stylesheet" href="../shared/arcade.css">
+<style>
+:root { --bg: #0b7476; --ink: #fff; --field: #064a4c; --field-ink: #fff; --pop: #ffd23f; --cell: 26px; }
+@media (pointer: coarse) { :root { --cell: 34px; } }
+.stage { overflow: auto; place-items: safe center; }
+.board {
+  width: max(calc(var(--cols) * var(--cell)), min(100cqw, 100cqh * var(--ratio), var(--cols) * 54px));
+  container-type: inline-size; touch-action: pan-x pan-y; -webkit-touch-callout: none;
+}
+.grid {
+  position: absolute; inset: 0; display: grid; gap: 2px; padding: 2px; background: var(--field); border-radius: 6px;
+  grid-template: repeat(var(--rows), minmax(0, 1fr)) / repeat(var(--cols), minmax(0, 1fr));
+  font-size: calc(100cqw / var(--cols) * .56);
+}
+.grid button {
+  border: 0; padding: 0; border-radius: 3px; background: #6cc7c5; color: #083f40;
+  font-weight: 700; line-height: 1; display: grid; place-items: center; min-width: 0; overflow: hidden; touch-action: pan-x pan-y;
+}
+@media (hover: hover) { .grid button:not(.open):hover { background: #90dad8; } }
+.grid button.open { background: #e9f7f6; cursor: default; }
+.grid button.boom { background: #ff6b5e; }
+.grid button.wrong { background: #ffc9c3; }
+.grid button:focus-visible { outline-offset: -3px; outline-color: #083f40; }
+.grid svg { width: 68%; height: 68%; }
+.n1 { color: #1546b8 !important; } .n2 { color: #0a6b2e !important; } .n3 { color: #c4261d !important; } .n4 { color: #5a1f96 !important; }
+.n5 { color: #8a3a00 !important; } .n6 { color: #006a75 !important; } .n7 { color: #111 !important; } .n8 { color: #555 !important; }
+.hint.result { font-size: 19px; font-weight: 700; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js"></script>
+<script>
+const LEVELS = { easy: [9, 9, 10], medium: [16, 16, 40], hard: [30, 16, 99] }; // columns, rows, mines
+const FLAG = '<svg viewBox="0 0 20 20"><path d="M6 18V3l10 4.5L6 12" fill="#c4261d" stroke="#083f40" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+const MINE = '<svg viewBox="0 0 20 20"><path d="M10 1v18M1 10h18M4 4l12 12M16 4L4 16" stroke="#083f40" stroke-width="2"/><circle cx="10" cy="10" r="6" fill="#083f40"/></svg>';
+const HINT = 'Click to open, right-click or F to flag. Click a number to open around it once its mines are flagged.';
+const TOUCH_HINT = 'Tap to open, press and hold to flag. Tap a number to open around it once its mines are flagged.';
+const coarse = matchMedia('(pointer: coarse)').matches;
+let level = Arcade.store.get('mines.level', 'easy'), cols, rows, mines, cells, state, startedAt, flagMode = false;
+if (!LEVELS[level]) level = 'easy';
+
+const ui = Arcade.shell({
+  title: 'Minesweeper', ratio: 1, stats: { left: 'Mines left', time: 'Time', best: 'Best' }, hint: '',
+  tools: `<select aria-label="Difficulty"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+    <button type="button" data-act="flag" aria-pressed="false">Flag</button>`,
+});
+const layer = document.createElement('div');
+layer.className = 'grid';
+ui.board.prepend(layer);
+const picker = ui.$('select'), flagButton = ui.$('[data-act=flag]');
+picker.value = level;
+
+const seconds = () => Math.min(9999, Math.floor((performance.now() - startedAt) / 1000));
+const around = i => {
+  const x = i % cols, y = Math.floor(i / cols), out = [];
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+    const nx = x + dx, ny = y + dy;
+    if ((dx || dy) && nx >= 0 && ny >= 0 && nx < cols && ny < rows) out.push(ny * cols + nx);
+  }
+  return out;
+};
+function tell(text, result) { ui.hint.textContent = text; ui.hint.classList.toggle('result', !!result); }
+
+function newGame() {
+  [cols, rows, mines] = LEVELS[level];
+  if (innerWidth < innerHeight && cols > rows) [cols, rows] = [rows, cols]; // hard is taller than wide on a phone
+  state = 'fresh';
+  ui.board.style.cssText = `--ratio:${cols / rows};--cols:${cols};--rows:${rows}`;
+  layer.innerHTML = '';
+  cells = Array.from({ length: cols * rows }, (_, i) => {
+    const el = document.createElement('button');
+    el.type = 'button'; el.dataset.i = i; el.tabIndex = i ? -1 : 0;
+    layer.append(el);
+    return { el, mine: false, open: false, flag: false, n: 0 };
+  });
+  cells.forEach((_, i) => paint(i));
+  tell(coarse ? TOUCH_HINT : HINT); showStats();
+}
+function layMines(first) { // the first click and its neighbours are always clear
+  const clear = new Set([first, ...around(first)]);
+  const spots = cells.map((_, i) => i).filter(i => !clear.has(i));
+  for (let k = 0; k < mines; k++) {
+    const j = k + Math.floor(Math.random() * (spots.length - k));
+    [spots[k], spots[j]] = [spots[j], spots[k]]; cells[spots[k]].mine = true;
+  }
+  cells.forEach((c, i) => { c.n = around(i).filter(j => cells[j].mine).length; });
+}
+function paint(i) {
+  const c = cells[i];
+  c.el.className = c.open ? `open n${c.n}` : '';
+  c.el.innerHTML = c.open ? (c.n || '') : c.flag ? FLAG : '';
+  c.el.setAttribute('aria-label', `Row ${Math.floor(i / cols) + 1}, column ${i % cols + 1}: ${c.open ? (c.n ? `${c.n} nearby` : 'clear') : c.flag ? 'flagged' : 'hidden'}`);
+}
+function showStats() {
+  ui.stat('left', mines - cells.filter(c => c.flag).length);
+  if (state === 'fresh') ui.stat('time', 0);
+  if (state === 'playing') ui.stat('time', seconds());
+  const best = Arcade.best('mines-' + level); ui.stat('best', best === null ? '–' : best + 's');
+}
+function reveal(start) {
+  const todo = [start];
+  while (todo.length) {
+    const i = todo.pop(), c = cells[i];
+    if (c.open || c.flag) continue;
+    if (c.mine) { lose(i); return; }
+    c.open = true; paint(i);
+    if (!c.n) todo.push(...around(i));
+  }
+}
+function lose(hit) {
+  state = 'over'; ui.stat('time', seconds());
+  cells.forEach((c, i) => {
+    if (c.mine && !c.flag) { c.el.innerHTML = MINE; c.el.classList.add('open'); c.el.setAttribute('aria-label', 'Mine'); }
+    if (!c.mine && c.flag) c.el.classList.add('wrong');
+    if (i === hit) c.el.classList.add('boom');
+  });
+  Arcade.beep(180, 600, { type: 'sawtooth', to: 25, vol: 0.08 });
+  tell('That was a mine. Press New game to try again.', true);
+}
+function open(i) {
+  const c = cells[i];
+  if (state === 'over' || c.flag) return;
+  if (state === 'fresh') { layMines(i); state = 'playing'; startedAt = performance.now(); }
+  if (c.open) {
+    const near = around(i);
+    if (!c.n || near.filter(j => cells[j].flag).length !== c.n) return;
+    for (const j of near) if (state === 'playing' && !cells[j].open && !cells[j].flag) reveal(j);
+  } else reveal(i);
+  if (state !== 'playing') return;
+  Arcade.beep(360, 35, { type: 'triangle', vol: 0.06 });
+  if (cells.every(c => c.open || c.mine)) {
+    const time = Math.max(1, seconds()), best = Arcade.best('mines-' + level, time, true);
+    state = 'over'; ui.stat('time', time);
+    cells.forEach((c, i) => { if (c.mine && !c.flag) { c.flag = true; paint(i); } });
+    Arcade.beep(520, 450, { to: 1040, type: 'triangle', vol: 0.09 });
+    tell(time === best ? `Cleared in ${time}s. That’s your best yet.` : `Cleared in ${time}s. Your best is ${best}s.`, true);
+  }
+  showStats();
+}
+function flag(i) {
+  const c = cells[i];
+  if (state === 'over' || c.open) return;
+  c.flag = !c.flag; paint(i); showStats(); Arcade.beep(c.flag ? 600 : 420, 40);
+}
+
+const indexOf = e => { const b = e.target.closest?.('.grid button'); return b ? +b.dataset.i : -1; };
+let pressTimer = 0, skipClick = false, touching = false;
+layer.addEventListener('click', e => {
+  const i = indexOf(e);
+  if (skipClick) { skipClick = false; return; }
+  if (i < 0) return;
+  if (flagMode && !cells[i].open) flag(i); else open(i);
+});
+layer.addEventListener('contextmenu', e => { e.preventDefault(); const i = indexOf(e); if (i >= 0 && !touching) flag(i); });
+layer.addEventListener('pointerdown', e => {
+  touching = e.pointerType === 'touch'; skipClick = false; clearTimeout(pressTimer);
+  const i = indexOf(e);
+  if (touching && i >= 0) pressTimer = setTimeout(() => { skipClick = true; flag(i); navigator.vibrate?.(20); }, 380);
+});
+for (const type of ['pointerup', 'pointercancel', 'pointerleave']) layer.addEventListener(type, () => clearTimeout(pressTimer));
+layer.addEventListener('keydown', e => {
+  const i = indexOf(e); if (i < 0) return;
+  const x = i % cols, y = Math.floor(i / cols);
+  const to = { ArrowLeft: x > 0 && i - 1, ArrowRight: x < cols - 1 && i + 1, ArrowUp: y > 0 && i - cols, ArrowDown: y < rows - 1 && i + cols }[e.code];
+  if (e.code === 'KeyF' && !e.repeat) flag(i);
+  if (to === undefined) return;
+  e.preventDefault();
+  if (to !== false) { cells[i].el.tabIndex = -1; cells[to].el.tabIndex = 0; cells[to].el.focus(); }
+});
+picker.onchange = () => { level = picker.value; Arcade.store.set('mines.level', level); newGame(); };
+flagButton.onclick = () => { flagMode = !flagMode; flagButton.setAttribute('aria-pressed', flagMode); };
+ui.newButton.onclick = newGame;
+setInterval(() => { if (state === 'playing') ui.stat('time', seconds()); }, 250);
+newGame();
+</script>
+</body>
+</html>
