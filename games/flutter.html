@@ -2,17 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8fd3f4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Flutter</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #8fd3f4; --ink: #0b2c3d; --field: #c8ebfa; --field-ink: #0b2c3d; --pop: #ffc92e; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
 <script>
-const W = 420, H = 600, GROUND = H - 44, X = 110, R = 14, GATE = 60;
+const W = 420, H = Arcade.fieldHeight(W, 600, 740), GROUND = H - 44, X = 110, R = 14, GATE = 60;
 let bee, gates, waiting, score, clock;
 
 function flap() {

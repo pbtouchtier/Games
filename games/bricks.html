@@ -2,17 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c23a26">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Brick Breaker</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #c23a26; --ink: #fff; --field: #3a0f0a; --field-ink: #fff; --pop: #ffd23f; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
 <script>
-const W = 640, H = 720, BW = 58, BH = 24, GAP = 4, LEFT = 12, TOP = 70, R = 8, PADDLE_Y = H - 44;
+const W = 640, H = Arcade.fieldHeight(W, 720, 980), BW = 58, BH = 24, GAP = 4, LEFT = 12, TOP = 70, R = 8, PADDLE_Y = H - 44;
 // Digits are how many hits a brick takes.
 const LEVELS = [
   ['1111111111', '1111111111', '1111111111', '1111111111'],

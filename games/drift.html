@@ -2,19 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#262a35">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Drift</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #262a35; --ink: #fff; --field: #101218; --field-ink: #fff; --pop: #ff8a3d; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
 <script>
 // Upright phones get a tall field so the ship isn't tiny.
 const tall = matchMedia('(pointer: coarse) and (orientation: portrait)').matches;
-const W = tall ? 560 : 800, H = tall ? 760 : 600, SIZES = { 3: [46, 20], 2: [26, 50], 1: [14, 100] }; // size: [radius, points]
+const W = tall ? 560 : 800, H = tall ? Arcade.fieldHeight(W, 760, 960, true) : 600, SIZES = { 3: [46, 20], 2: [26, 50], 1: [14, 100] }; // size: [radius, points]
 const rand = (a, b) => a + Math.random() * (b - a);
 let ship, rocks, shots, bits, saucer, saucerIn, lives, score, wave, nextLife, reload, gap, note, thrusting;
 

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffe8a3">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Shape Match</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #ffe8a3; --ink: #33240a; --field: #fffaf0; --field-ink: #33240a; --pop: #e8433f; --pop-ink: #fff; }
+.sheet { touch-action: none; } .hole { fill: #33240a26; stroke: #33240a; stroke-width: .8; stroke-dasharray: 3 2.4; } .piece { cursor: grab; } .piece path { stroke: #33240a; stroke-width: 1.4; stroke-linejoin: round; } .piece.in { cursor: default; } .piece.home { transition: transform .25s; }
+.piece:focus-visible { outline: none; } .piece:focus-visible path { stroke-width: 3; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const SHAPES = { circle: 'M0-14A14 14 0 1 1-.01-14Z', square: 'M-13-13H13V13H-13Z', triangle: 'M0-14L15 12H-15Z', star: 'M0-15L4.200-5 15-4.500 6.500 2.500 9.500 13 0 7-9.500 13-6.500 2.500-15-4.500-4.200-5Z', heart: 'M0 14C-22-1-14-14-7-13-3-13-1-10 0-8 1-10 3-13 7-13 14-14 22-1 0 14Z', diamond: 'M0-16L12 0 0 16-12 0Z', oval: 'M0-10A17 10 0 1 1-.01-10Z', hexagon: 'M-8-13.500H8L15.500 0 8 13.500H-8L-15.500 0Z', rectangle: 'M-17-9H17V9H-17Z', cross: 'M-5-14H5V-5H14V5H5V14H-5V5H-14V-5H-5Z', moon: 'M6-14A14 14 0 1 0 6 14 11 14 0 0 1 6-14Z' };
+const COLORS = ['#ff5a5f', '#2f80ed', '#22b573', '#a35bff', '#ff9d1c', '#12a5b5']; let pieces = [], left, turn = 0, held = null;
+const ui = Kids.game({ title: 'Shape Match', intro: 'Drag each shape to its outline.', start: next }); ui.board.insertAdjacentHTML('afterbegin', '<svg class="sheet"></svg>'); const svg = ui.$('.sheet');
+function next() {
+  turn++; const tall = ui.board.clientHeight > ui.board.clientWidth, names = Kids.mix(Object.keys(SHAPES)).slice(0, 4), cols = tall ? 2 : 4, cell = 42; // outlines above, shapes below
+  svg.setAttribute('viewBox', tall ? '0 0 88 176' : '0 0 176 92'); const spot = (i, low) => [4 + cell * (i % cols + 0.5) - (tall ? 2 : 0), (low ? (tall ? 90 : 46) : 0) + 4 + cell * (Math.floor(i / cols) + 0.5)], colors = Kids.mix(COLORS), order = Kids.mix(names);
+  svg.innerHTML = names.map((n, i) => `<path class="hole" transform="translate(${spot(i, false)})" d="${SHAPES[n]}"/>`).join(''); left = 4;
+  pieces = order.map((n, i) => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'); g.setAttribute('class', 'piece'); g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); g.setAttribute('aria-label', n); g.innerHTML = `<circle r="20" fill="transparent"/><path d="${SHAPES[n]}" fill="${colors[i]}"/>`; svg.append(g); const p = { n, g, home: spot(i, true), goal: spot(names.indexOf(n), false) }; put(p, p.home); g.onpointerdown = e => grab(p, e); g.onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); drop(p, p.goal); } }; return p; });
+  Kids.say('Match the shapes');
+}
+const put = (p, [x, y]) => { p.at = [x, y]; p.g.style.transform = `translate(${x}px, ${y}px)`; }, where = e => { const m = svg.getScreenCTM(); return [(e.clientX - m.e) / m.a, (e.clientY - m.f) / m.d]; };
+function grab(p, e) { if (p.done || held) return; const [x, y] = where(e); held = { p, dx: p.at[0] - x, dy: p.at[1] - y }; p.g.setPointerCapture(e.pointerId); p.g.classList.remove('home'); svg.append(p.g); Kids.say(p.n); p.g.onpointermove = v => { if (held?.p !== p) return; const [a, b] = where(v); put(p, [a + held.dx, b + held.dy]); }; p.g.onpointerup = p.g.onpointercancel = () => { if (held?.p !== p) return; held = null; drop(p, p.at); }; }
+function drop(p, [x, y]) {
+  if (p.done) return; p.g.classList.add('home'); if (Math.hypot(x - p.goal[0], y - p.goal[1]) > 17) { put(p, p.home); return; }
+  put(p, p.goal); p.done = true; p.g.classList.add('in'); p.g.removeAttribute('tabindex'); left--; Arcade.beep(480, 140, { to: 720, type: 'triangle', vol: 0.08 }); if (!left) { const id = turn; ui.star(); setTimeout(() => { if (id === turn) next(); }, 1900); }
+}
+</script>
+</body>
+</html>

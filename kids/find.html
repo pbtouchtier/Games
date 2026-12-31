@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f7fe0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Find the Letter</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #2f7fe0; --ink: #fff; --field: #fff; --field-ink: #10264a; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+let last;
+Kids.quiz({
+  title: 'Find the Letter', intro: 'Listen, then tap the letter you hear.',
+  tools: '<select aria-label="Letters"><option value="AB">ABC</option><option value="ab">abc</option></select>',
+  round() {
+    const small = document.querySelector('select').value === 'ab'; let c; do c = Kids.any(Kids.LETTERS); while (c === last); last = c;
+    const shape = v => small ? v.toLowerCase() : v, others = Kids.mix(Kids.LETTERS.filter(v => v !== c)).slice(0, 3);
+    return { ask: `<div class="big">${Kids.ABC[c][0]}</div>`, words: `Find ${shape(c)}`, say: `Find the letter ${c}`, answer: c, praise: `Yes, ${c}!`, choices: Kids.mix([c, ...others]).map(v => ({ html: shape(v), value: v, label: v, say: `That is ${v}. Find ${c}` })) };
+  },
+});
+</script>
+</body>
+</html>

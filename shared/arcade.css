@@ -3,14 +3,15 @@
 *, *::before, *::after { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
-html { height: 100%; -webkit-text-size-adjust: 100%; }
+html { height: 100%; background: var(--bg); overscroll-behavior: none; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   height: 100dvh;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 20px 12px;
+  /* env() keeps clear of notches and rounded corners */
+  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   background: var(--bg);
   color: var(--ink);
   font-family: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif;
@@ -27,6 +28,14 @@ body {
   border: 2px solid currentColor; border-radius: 50%; margin-right: -8px;
 }
 
+.full {
+  width: 40px; height: 40px; padding: 0; flex: none; display: grid; place-items: center; touch-action: manipulation;
+  background: transparent; border: 2px solid currentColor; border-radius: 50%; margin-left: -12px;
+}
+.full svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.full .in, .full[aria-pressed="true"] .out { display: none; }
+.full[aria-pressed="true"] .in { display: inline; }
+
 .stats { display: flex; gap: 22px; margin: 0; }
 .stats div { display: flex; align-items: baseline; gap: 7px; }
 .stats dt { font-size: 14px; }
@@ -42,7 +51,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tools button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 .tools button:disabled { opacity: .45; cursor: default; }
 @media (hover: hover) {
-  .tools button:not(:disabled):hover, .back:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .tools button:not(:disabled):hover, .back:hover, .full:hover { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 }
 :focus-visible { outline: 3px solid var(--pop); outline-offset: 3px; }
 
@@ -82,15 +91,64 @@ button { font: inherit; color: inherit; cursor: pointer; }
   .pad button.on { background: var(--pop); color: var(--pop-ink, #111); }
 }
 @media (max-width: 760px) {
-  body { padding: 10px 12px; gap: 10px; }
+  body {
+    gap: 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  /* Two short rows: back, scores, full screen; then the buttons. The name stays for screen readers. */
   .bar { gap: 8px 14px; }
-  .bar h1 { font-size: 21px; }
-  .stats { order: 3; }
+  .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .back { margin-right: 0; }
+  .stats { flex: 1; justify-content: space-evenly; gap: 10px; min-width: 0; }
+  .stats div { flex-direction: column; align-items: center; gap: 1px; }
+  .stats dt { font-size: 12px; line-height: 1.1; white-space: nowrap; }
+  .stats dd { font-size: 18px; line-height: 1.15; }
+  .full { margin-left: 0; }
   .tools { order: 4; flex: 1 0 100%; flex-wrap: nowrap; gap: 6px; }
-  .bar h1 { flex: 1 0 calc(100% - 60px); }
-  .stats { gap: 12px; }
-  .stats dt { font-size: 12px; }
-  .stats dd { font-size: 17px; }
   .tools button, .tools select { flex: 1 1 auto; padding: 0 6px; font-size: 13px; }
   .tools select { font-size: 16px; } /* smaller makes iPhones zoom in when it opens */
+}
+/* Small windows and tablets: keep the header on one row. */
+@media (min-width: 761px) and (max-width: 1060px) {
+  .bar { gap: 8px 14px; }
+  .bar h1 { font-size: 23px; }
+  .stats { gap: 13px; }
+  .stats div { gap: 5px; }
+  .stats dd { font-size: 19px; }
+  .tools { gap: 6px; }
+  .tools button, .tools select { padding: 0 10px; }
+  .full { margin-left: -6px; }
+}
+/* Phones held sideways: height is precious, so one thin row on top and the buttons under the thumbs. */
+@media (pointer: coarse) and (max-height: 480px) {
+  body { gap: 6px; padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  .bar { gap: 6px 12px; }
+  .bar h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .back, .full { width: 36px; height: 36px; margin: 0; }
+  .stats { flex: 1; justify-content: space-evenly; gap: 10px; min-width: 0; }
+  .stats div { flex-direction: row; align-items: baseline; gap: 5px; }
+  .stats dt { font-size: 12px; white-space: nowrap; }
+  .stats dd { font-size: 17px; }
+  .tools { order: 0; flex: 0 1 auto; flex-wrap: nowrap; gap: 6px; }
+  .tools button, .tools select { flex: 0 1 auto; min-height: 36px; padding: 0 10px; font-size: 13px; }
+  .tools select { font-size: 16px; }
+  .hint { font-size: 13px; }
+  .pad:not(:empty) + .hint { display: none; }
+  .pad:not(:empty) {
+    position: fixed; z-index: 4; justify-content: flex-start; pointer-events: none;
+    left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  .pad button { flex: none; width: 62px; height: 92px; pointer-events: auto; }
+  .pad button:nth-child(2):not(:last-child), .pad button:first-child:nth-last-child(2) { margin-right: auto; }
+  .stage:has(+ .pad:not(:empty)) { margin-inline: 138px; }
+}
+@media (pointer: coarse) and (max-height: 480px) and (max-width: 660px) {
+  .bar { gap: 6px 8px; }
+  .stats { gap: 6px; }
+  .stats div:has([data-stat="best"]) { display: none; }
+  .stats div { gap: 3px; }
+  .stats dt { font-size: 11px; }
+  .stats dd { font-size: 15px; }
+  .tools { gap: 4px; }
+  .tools button { padding: 0 7px; font-size: 12px; }
 }

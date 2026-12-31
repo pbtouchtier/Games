@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffc52e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Bus Route</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #ffc52e; --ink: #2e2000; --field: #2e2000; --field-ink: #fff; --pop: #e8433f; --pop-ink: #fff; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+const { W, H, any, SEG } = Road, BUS = { max: 6500, gas: 1700, brake: 3000, coast: 350, turn: 1.25, quick: 5, pull: 0.12, rough: 3500 }, COLORS = ['#2f80ed', '#22b573', '#a35bff', '#f4f4f8', '#ff7fbf'], STOPS = 8, NAMES = ['Market', 'School', 'Library', 'Park', 'Station', 'Museum', 'Beach', 'Harbour', 'Hospital', 'Stadium', 'Garden', 'Bakery'];
+let road, me, cars, stops, aboard, carried, score, left, note, boarding, bump, now;
+const game = Arcade.canvasGame({
+  id: 'bus', title: 'Bus Route', width: W, height: H, home: '../index.html#drive', stats: { stop: 'Stop', aboard: 'Aboard', time: 'Time', score: 'Score' }, intro: `Pull over in the yellow bay at each of the ${STOPS} stops, let people on, and keep to time.`,
+  hint: '← → to steer, ↑ to go, ↓ to brake. P to pause.', touchHint: 'Go and Brake are pedals. Stop in the yellow bay on the left.', keys: Road.KEYS, pad: [...Road.PAD.steer, Road.PAD.brake, Road.PAD.go],
+  reset() {
+    road = Road.create({ ...Road.THEMES.town }); road.stretch(50); stops = []; cars = []; const names = NAMES.slice().sort(() => Math.random() - 0.5);
+    for (let i = 0; i < STOPS; i++) { road.wander(120 + Math.floor(Math.random() * 50), 2.6, 0.5); road.stretch(34); const z = (road.segs.length - 14) * SEG, s = { z, name: names[i], waiting: 2 + Math.floor(Math.random() * 6), thing: null }; s.thing = road.put(z + 200, -1.45, 'stop', { people: s.waiting }); road.put(z - 5200, -1.35, 'sign', { text: 'BUS', w: 3.4 }); for (let k = -4; k < 4; k++) road.at(z + k * SEG).mark = [-0.98, -0.4, '#ffd23f']; stops.push(s); }
+    const end = road.segs.length; road.stretch(160); road.dress(4, road.segs.length, [['tree'], ['lamp', {}, 1.35], ['tower', () => ({ h: 9 + Math.random() * 13, c: any(['#7d8fb3', '#b38f7d', '#8fb39d']) }), 2.7], ['house', () => ({ r: any(['#b5482f', '#3b6fb0']) }), 2.6]], 4);
+    for (const g of road.segs) g.things = g.things.filter(t => !(t.kind !== 'stop' && t.kind !== 'sign' && t.x < 0 && t.x > -3 && stops.some(s => Math.abs(s.z - t.z) < 1600)));
+    for (let i = 60; i < end; i += 26) cars.push({ z: i * SEG, x: any([0, 0.66, 0.66]), v: 2600 + Math.random() * 1800, kind: any(['car', 'car', 'van']), c: any(COLORS) });
+    me = { z: 1200, x: -0.6, v: 0, steer: 0 }; now = 0; aboard = 0; carried = 0; score = 0; left = 165; boarding = 0; bump = 0; note = { text: `First stop: ${stops[0].name}`, left: 3 }; hud();
+  },
+  update(dt) {
+    note.left -= dt; left -= dt; if (bump > 0) bump -= dt; const c = Road.input(game.held), s = stops[now];
+    if (boarding > 0) {
+      boarding -= dt; if (boarding <= 0) {
+        const off = Math.min(aboard, Math.floor(Math.random() * (aboard + 1))); aboard += s.waiting - off; carried += s.waiting; s.thing.people = 0; now++;
+        if (now === STOPS) { const extra = Math.max(0, Math.round(left)) * 2; score += extra; const top = Arcade.best('bus', score); hud(); game.over('End of the line!', `${carried} passengers and ${score} points${score === top ? ', your best yet' : ''}.`); return; }
+        note = { text: `Next stop: ${stops[now].name}`, left: 3 };
+      } hud(); return;
+    }
+    road.drive(me, dt, c, BUS); for (const o of cars) { if (!(o.z < me.z && me.z - o.z < 900 && Math.abs(o.x - me.x) < 0.45)) o.z += o.v * dt; if (bump <= 0 && me.v > o.v && road.touching(me, o, 430, 420)) { me.v = o.v * 0.4; me.z = o.z - 440; bump = 1; score = Math.max(0, score - 30); note = { text: 'Bump! −30', left: 1.2 }; Arcade.beep(150, 260, { to: 60, type: 'sawtooth', vol: 0.06 }); } }
+    const off = me.z - s.z;
+    if (me.v < 60 && Math.abs(off) < 900 && me.x < -0.32) { const near = Math.abs(off) < 260, v = s.waiting * 20 + (near ? 50 : 20); score += v; me.v = 0; boarding = 1.7; note = { text: `${near ? 'Perfect stop!' : 'Good stop.'} +${v}`, left: 1.7 }; Arcade.beep(660, 180, { type: 'triangle', vol: 0.08 }); setTimeout(() => Arcade.beep(520, 260, { type: 'triangle', vol: 0.08 }), 190); }
+    else if (off > 1300) { note = { text: `Missed ${s.name}!`, left: 1.6 }; Arcade.beep(220, 250, { to: 90, vol: 0.05 }); now++; if (now === STOPS) { const top = Arcade.best('bus', score); game.over('End of the line!', `${carried} passengers and ${score} points${score && score === top ? ', your best yet' : ''}.`); return; } }
+    if (left <= 0) { const top = Arcade.best('bus', score); game.over('Too late!', `The timetable ran out. ${carried} passengers and ${score} points${score && score === top ? ', your best yet' : ''}.`); } hud();
+  },
+  draw(ctx) {
+    road.draw(ctx, me, cars, { kind: 'bus', lean: me.steer * 0.03, brake: Road.input(game.held).brake, doors: boarding > 0 }); Road.dial(ctx, me.v / 108); const s = stops[now]; if (!s || game.state !== 'playing') return;
+    const m = Math.round((s.z - me.z) / 40), text = boarding > 0 ? 'Doors open' : m > 0 ? `${s.name}: ${m} m` : 'Stop now!'; Road.box(ctx, 14, H - 74, 232, 58, 16, '#15171ccc'); Road.text(ctx, text, 130, H - 44, 21, m < 130 ? '#ffd23f' : '#fff'); Road.banner(ctx, note);
+  },
+});
+function hud() { game.ui.stat('stop', `${Math.min(now + 1, STOPS)}/${STOPS}`); game.ui.stat('aboard', aboard); game.ui.stat('time', Math.max(0, Math.ceil(left))); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

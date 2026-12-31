@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17a673">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>First Letter</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #17a673; --ink: #fff; --field: #fff; --field-ink: #06301f; --pop: #ffd23f; --pop-ink: #111; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const MORE = [['🐝', 'bee'], ['🚌', 'bus'], ['🚗', 'car'], ['🐮', 'cow'], ['🦆', 'duck'], ['🥚', 'egg'], ['🐸', 'frog'], ['🦊', 'fox'], ['🐐', 'goat'], ['🏠', 'house'], ['🍋', 'lemon'], ['🐒', 'monkey'], ['🐷', 'pig'], ['🍕', 'pizza'], ['🤖', 'robot'], ['🚀', 'rocket'], ['⭐', 'star'], ['🐍', 'snake'], ['🐯', 'tiger'], ['🚂', 'train'], ['🍉', 'watermelon'], ['🎂', 'cake'], ['🥕', 'carrot'], ['🌵', 'cactus']];
+const PICS = [...Object.values(Kids.ABC).filter(p => p[1] !== 'box'), ...MORE]; let last;
+Kids.quiz({
+  title: 'First Letter', intro: 'Look at the picture. Which letter does it start with?',
+  round() {
+    let p; do p = Kids.any(PICS); while (p === last); last = p; const c = p[1][0].toUpperCase(), alike = c === 'C' ? 'K' : c === 'K' ? 'C' : ''; // C and K sound the same
+    const others = Kids.mix(Kids.LETTERS.filter(v => v !== c && v !== alike)).slice(0, 2);
+    return { ask: `<div class="big">${p[0]}</div>`, words: p[1], say: `${p[1]}. What letter does ${p[1]} start with?`, answer: c, praise: `${c} is for ${p[1]}!`, choices: Kids.mix([c, ...others]).map(v => ({ html: v, value: v })) };
+  },
+});
+</script>
+</body>
+</html>

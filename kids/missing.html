@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8b4fd6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Missing Letter</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #8b4fd6; --ink: #fff; --field: #fff; --field-ink: #2b1150; --pop: #ffd23f; }
+.ask .row b { background: #fff; color: #2b1150; border-radius: .2em; width: 1.2em; height: 1.2em; display: grid; place-items: center; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const L = Kids.LETTERS; let last;
+Kids.quiz({
+  title: 'Missing Letter', intro: 'Which letter is missing from the line?',
+  round() {
+    let i; do i = Math.floor(Math.random() * 23); while (i === last); last = i; const gap = 1 + Math.floor(Math.random() * 3), c = L[i + gap], four = L.slice(i, i + 4);
+    return { ask: `<div class="row">${four.map((v, k) => k === gap ? '<i class="slot"></i>' : `<b>${v}</b>`).join('')}</div>`, words: 'What is missing?', say: `${four.map((v, k) => k === gap ? 'hmm' : v).join(', ')}. What is missing?`, answer: c, praise: `${four.join(', ')}!`,
+      choices: Kids.mix([c, ...Kids.mix(L.filter(v => !four.includes(v))).slice(0, 2)]).map(v => ({ html: v, value: v })), done(box) { box.querySelector('.slot').outerHTML = `<b>${c}</b>`; } };
+  },
+});
+</script>
+</body>
+</html>

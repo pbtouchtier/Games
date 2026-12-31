@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d5c63">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Checkers</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #1d5c63; --ink: #fff; --field: #12393e; --field-ink: #fff; --pop: #ffd23f; }
+.board { touch-action: manipulation; container-type: inline-size; background: var(--field); border-radius: 8px; }
+.grid { position: absolute; inset: 0; display: grid; grid-template: repeat(8, 1fr) / repeat(8, 1fr); border-radius: 8px; overflow: hidden; }
+.grid button { border: 0; padding: 0; background: #f0e3c8; position: relative; min-width: 0; }
+.grid button.dark { background: #2f7d78; }
+.grid button.last { background: #58a49b; }
+.grid button.go::after { content: ""; position: absolute; inset: 34%; border-radius: 50%; background: #ffd23f; }
+.grid button:focus-visible { outline-offset: -4px; z-index: 1; }
+.men { position: absolute; inset: 0; pointer-events: none; }
+.man { position: absolute; width: 12.5%; height: 12.5%; display: grid; place-items: center; transition: left .22s, top .22s; }
+.man i { width: 78%; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; border: .9cqw solid; box-shadow: 0 .8cqw 0 #0b2529; }
+.man svg { width: 58%; display: none; } .man.king svg { display: block; }
+.p1 i { background: #fff; border-color: #cfc3a8; color: #a87900; } .p2 i { background: #d23b34; border-color: #8f1f1c; color: #ffd9a0; }
+.man.can i { border-color: #ffd23f; } .man.on i { border-color: #ffd23f; transform: scale(1.1); }
+.hint { font-size: 17px; } .hint.result { font-size: 20px; font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .man { transition: none; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script>
+// Squares are 0..63 from the top left. 1 and 3 are the white man and king, 2 and 4 the red ones. White moves up.
+const owner = v => v ? (v & 1 ? 1 : 2) : 0, DEPTH = { easy: 2, medium: 5, hard: 12 };
+const step = (i, dr, dc) => { const r = (i >> 3) + dr, c = (i & 7) + dc; return r < 0 || r > 7 || c < 0 || c > 7 ? -1 : r * 8 + c; };
+const dirs = v => v > 2 ? [[-1, -1], [-1, 1], [1, -1], [1, 1]] : v === 1 ? [[-1, -1], [-1, 1]] : [[1, -1], [1, 1]];
+const crowned = (v, i) => (v === 1 && i < 8) || (v === 2 && i > 55);
+
+function jumps(b, from, at, v, path, taken, out) {
+  let more = false;
+  for (const [dr, dc] of dirs(v)) {
+    const mid = step(at, dr, dc), to = step(at, dr * 2, dc * 2);
+    if (to < 0 || !b[mid] || owner(b[mid]) === owner(v) || taken.includes(mid) || (b[to] && to !== from)) continue;
+    more = true;
+    if (crowned(v, to)) out.push({ from, path: [...path, to], taken: [...taken, mid] }); // reaching the far row ends the turn
+    else jumps(b, from, to, v, [...path, to], [...taken, mid], out);
+  }
+  if (!more && path.length) out.push({ from, path, taken });
+}
+// If any capture is possible, a capture must be played.
+function movesFor(b, p) {
+  const takes = [], plain = [];
+  for (let i = 0; i < 64; i++) if (owner(b[i]) === p) {
+    jumps(b, i, i, b[i], [], [], takes);
+    if (!takes.length) for (const [dr, dc] of dirs(b[i])) { const to = step(i, dr, dc); if (to >= 0 && !b[to]) plain.push({ from: i, path: [to], taken: [] }); }
+  }
+  return takes.length ? takes : plain;
+}
+function after(b, m) {
+  const n = b.slice(), to = m.path.at(-1), v = n[m.from];
+  n[m.from] = 0; for (const t of m.taken) n[t] = 0;
+  n[to] = crowned(v, to) ? v + 2 : v; return n;
+}
+function rate(b, me) {
+  let s = 0;
+  for (let i = 0; i < 64; i++) if (b[i]) {
+    const p = owner(b[i]), r = i >> 3, c = i & 7;
+    const v = b[i] > 2 ? 170 + (r > 1 && r < 6 && c > 1 && c < 6 ? 8 : 0) : 100 + (p === 1 ? 7 - r : r) * 3 + ((p === 1 ? r === 7 : r === 0) ? 9 : 0);
+    s += p === me ? v : -v;
+  }
+  return s;
+}
+let ticks = 0, stopAt = Infinity;
+function search(b, me, depth, alpha, beta) {
+  if ((++ticks & 255) === 0 && performance.now() > stopAt) throw 'time';
+  const list = movesFor(b, me);
+  if (!list.length) return -100000 - depth;
+  if (depth <= 0 && !list[0].taken.length) return rate(b, me); // never stop in the middle of an exchange
+  for (const m of list) {
+    const v = -search(after(b, m), 3 - me, depth - 1, -beta, -alpha);
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break;
+  }
+  return alpha;
+}
+function choose(b, me, level) {
+  let list = movesFor(b, me).sort(() => Math.random() - 0.5);
+  if (list.length < 2) return list[0];
+  if (level === 'easy' && Math.random() < 0.3) return list[0];
+  stopAt = performance.now() + 500;
+  try {
+    for (let d = 1; d <= DEPTH[level]; d++) {
+      let alpha = -1e7, top = list[0];
+      for (const m of list) { const v = -search(after(b, m), 3 - me, d - 1, -1e7, -alpha); if (v > alpha) { alpha = v; top = m; } }
+      list = [top, ...list.filter(m => m !== top)];
+      if (Math.abs(alpha) > 90000) break;
+    }
+  } catch (e) { if (e !== 'time') throw e; } finally { stopAt = Infinity; }
+  return list[0];
+}
+
+let mode = Arcade.store.get('checkers.mode', 'medium'); if (!DEPTH[mode] && mode !== 'two') mode = 'medium';
+const ui = Arcade.shell({
+  title: 'Checkers', ratio: 1, stats: { one: 'White', two: 'Red' }, hint: '',
+  tools: `<select aria-label="Opponent"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="two">2 players</option></select>
+    <button type="button" data-act="undo">Undo</button>`,
+});
+const grid = document.createElement('div'), men = document.createElement('div'); grid.className = 'grid'; men.className = 'men'; ui.board.prepend(grid, men);
+const squares = Array.from({ length: 64 }, (_, i) => {
+  const b = document.createElement('button'); b.type = 'button';
+  if (((i >> 3) + i) & 1) { b.className = 'dark'; b.onclick = () => tap(i); } else { b.tabIndex = -1; b.disabled = true; b.setAttribute('aria-hidden', 'true'); }
+  grid.append(b); return b;
+});
+const picker = ui.$('select'), undoButton = ui.$('[data-act=undo]'); picker.value = mode;
+const CROWN = '<svg viewBox="0 0 20 16" fill="currentColor" aria-hidden="true"><path d="M2 14h16l1.500-11-5 4L10 1 5.500 7l-5-4z"/></svg>';
+let board, turn, over, legal, picked, at, line, els, history, quiet, thinking = 0, last = [];
+const name = p => p === 1 ? 'White' : 'Red';
+const place = (el, i) => { el.style.left = (i & 7) * 12.5 + '%'; el.style.top = (i >> 3) * 12.5 + '%'; };
+function rebuild() {
+  men.textContent = ''; els = [];
+  board.forEach((v, i) => { if (!v) return; const d = document.createElement('div'); d.innerHTML = `<i>${CROWN}</i>`; place(d, i); men.append(d); els[i] = d; });
+}
+const mine = () => !over && !thinking && (mode === 'two' || turn === 1);
+// While a jump is under way: `line` is the moves still possible and `at` how many hops are done.
+function refresh() {
+  const count = p => board.filter(v => owner(v) === p).length; ui.stat('one', count(1)); ui.stat('two', count(2));
+  const from = new Set(mine() && !at ? legal.map(m => m.from) : []), to = new Set(picked == null ? [] : line.map(m => m.path[at]));
+  const now = at ? line[0].path[at - 1] : picked;
+  squares.forEach((s, i) => {
+    if (s.disabled) return;
+    s.classList.toggle('go', to.has(i)); s.classList.toggle('last', last.includes(i));
+    const v = board[i], el = els[i];
+    s.setAttribute('aria-label', `${'abcdefgh'[i & 7]}${8 - (i >> 3)}${v ? `, ${name(owner(v)).toLowerCase()} ${v > 2 ? 'king' : 'piece'}` : ''}${to.has(i) ? ', can move here' : ''}`);
+    if (el) el.className = `man p${owner(v)}${v > 2 ? ' king' : ''}${i === now ? ' on' : from.has(i) ? ' can' : ''}`;
+  });
+  undoButton.disabled = !!thinking || !history.length;
+}
+function status(text, result) { ui.hint.textContent = text; ui.hint.classList.toggle('result', !!result); }
+function prompt() {
+  if (mode !== 'two' && turn === 2) return status('The computer is thinking…');
+  const must = legal[0]?.taken.length ? ' You must capture.' : '';
+  status((mode === 'two' ? `${name(turn)} to move.` : 'Your turn. You are white.') + must);
+}
+function hop(from, to, taken) { // moves one piece on the board, one hop at a time
+  board[to] = board[from]; board[from] = 0; els[to] = els[from]; delete els[from]; place(els[to], to);
+  if (taken != null) { board[taken] = 0; els[taken].remove(); delete els[taken]; Arcade.beep(210, 90, { type: 'triangle', vol: 0.09 }); } else Arcade.beep(330, 50, { type: 'triangle', vol: 0.07 });
+}
+function finish(m, wasMan) {
+  const to = m.path.at(-1);
+  if (crowned(board[to], to)) { board[to] += 2; Arcade.beep(520, 220, { to: 1040, type: 'triangle', vol: 0.07 }); }
+  quiet = m.taken.length || wasMan ? 0 : quiet + 1; last = [m.from, ...m.path];
+  turn = 3 - turn; picked = null; at = 0; line = []; legal = movesFor(board, turn);
+  if (!legal.length || quiet >= 80) {
+    over = true;
+    if (legal.length) status('Forty moves each without a capture. It’s a draw.', true);
+    else {
+      const won = 3 - turn;
+      if (mode !== 'two' && won === 1) Arcade.best('checkers', (Arcade.best('checkers') || 0) + 1);
+      status(mode === 'two' ? `${name(won)} wins!` : won === 1 ? 'You win!' : 'The computer wins this one.', true);
+      Arcade.beep(520, 400, { to: won === 1 || mode === 'two' ? 1040 : 200, type: 'triangle', vol: 0.09 });
+    }
+  } else { prompt(); if (mode !== 'two' && turn === 2) reply(); }
+  refresh();
+}
+function tap(i) {
+  if (!mine()) return;
+  const next = picked == null ? [] : line.filter(m => m.path[at] === i);
+  if (next.length) {
+    if (!at) history.push({ board: board.slice(), turn, quiet, last });
+    const from = at ? next[0].path[at - 1] : picked, wasMan = board[from] < 3; line = next; hop(from, i, next[0].taken[at]); at++;
+    const done = line.find(m => m.path.length === at);
+    if (done) finish(done, wasMan); else { status('Keep jumping.'); refresh(); }
+    return;
+  }
+  if (at) return;
+  const can = legal.filter(m => m.from === i);
+  if (can.length) { picked = i; line = can; }
+  else { if (owner(board[i]) === turn) status(legal[0].taken.length ? 'You must capture. Pick a piece with a yellow ring.' : 'That piece can’t move yet.'); picked = null; line = []; }
+  refresh();
+}
+function reply() {
+  const id = thinking = setTimeout(async () => {
+    const m = choose(board.slice(), 2, mode); let from = m.from; const wasMan = board[from] < 3; history.push({ board: board.slice(), turn, quiet, last });
+    for (let k = 0; k < m.path.length; k++) {
+      if (k) await new Promise(r => setTimeout(r, 280));
+      if (thinking !== id) return; // a new game started meanwhile
+      hop(from, m.path[k], m.taken[k]); from = m.path[k];
+    }
+    thinking = 0; finish(m, wasMan);
+  }, 420);
+}
+function load(s) {
+  clearTimeout(thinking); thinking = 0; ({ turn, quiet, last } = s); board = s.board.slice(); over = false; picked = null; at = 0; line = [];
+  legal = movesFor(board, turn); rebuild(); prompt(); refresh();
+}
+function newGame() {
+  history = []; load({ board: Array.from({ length: 64 }, (_, i) => !(((i >> 3) + i) & 1) ? 0 : i < 24 ? 2 : i > 39 ? 1 : 0), turn: 1, quiet: 0, last: [] });
+}
+function undo() { if (thinking || !history.length) return; let s; do s = history.pop(); while (mode !== 'two' && s.turn === 2 && history.length); load(s); }
+picker.onchange = () => { mode = picker.value; Arcade.store.set('checkers.mode', mode); newGame(); };
+ui.newButton.onclick = newGame; undoButton.onclick = undo;
+newGame();
+</script>
+</body>
+</html>

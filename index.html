@@ -2,8 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fifteen Small Games</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15171c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Small Games</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; }
 body {
@@ -11,41 +18,60 @@ body {
   background: #15171c; color: #fff;
   font-family: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif;
 }
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 18px 26px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: max(18px, env(safe-area-inset-top)) max(26px, env(safe-area-inset-right)) 18px max(26px, env(safe-area-inset-left)); }
 h1 { margin: 0; font-size: 28px; line-height: 1.1; letter-spacing: -.01em; }
 header p { margin: 0; font-size: 15px; color: #c3c8d2; }
-main { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(250px, 1fr); }
-main a {
+html { scroll-behavior: smooth; }
+nav { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; padding: 8px 26px 12px; background: #15171c; }
+nav a { color: #fff; text-decoration: none; font-weight: 700; font-size: 16px; min-height: 44px; padding: 0 18px; border: 2px solid #fff; border-radius: 22px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+nav .kids { background: #ffcf3f; border-color: #ffcf3f; color: #3a2300; }
+nav a:focus-visible { outline: 3px solid #ffcf3f; outline-offset: 3px; }
+section { scroll-margin-top: 64px; }
+.group { margin: 0; padding: 26px 26px 12px; font-size: 24px; line-height: 1.1; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 250px; }
+.cards a {
   position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
   padding: 22px 26px; color: var(--ink, #fff); background: var(--bg); text-decoration: none;
 }
-main svg { position: absolute; inset: auto 0 0 auto; width: min(78%, 333px); aspect-ratio: 4 / 3; overflow: visible; transform-origin: 100% 100%; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
-main h2, main p { position: relative; margin: 0; }
-main h2 { font-size: clamp(28px, 3vw, 44px); line-height: 1; letter-spacing: -.02em; }
-main p { font-size: 15px; line-height: 1.35; max-width: 17ch; }
-main p b { font-variant-numeric: tabular-nums; }
-main a:focus-visible { outline: 5px solid #fff; outline-offset: -9px; }
-main a.light:focus-visible { outline-color: #2b1d00; }
-@media (hover: hover) { main a:hover svg { transform: scale(1.06); } }
-@media (max-width: 900px) { main { grid-template-columns: repeat(2, 1fr); } main a:last-child { grid-column: 1 / -1; } }
+.cards svg, .cards canvas { position: absolute; inset: auto 0 0 auto; width: min(78%, 333px); aspect-ratio: 4 / 3; overflow: visible; transform-origin: 100% 100%; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
+.cards h2, .cards p { position: relative; margin: 0; }
+.cards h2 { font-size: clamp(28px, 3vw, 44px); line-height: 1; letter-spacing: -.02em; }
+.cards p { font-size: 15px; line-height: 1.35; max-width: 17ch; }
+.cards p b { font-variant-numeric: tabular-nums; }
+.cards a:focus-visible { outline: 5px solid #fff; outline-offset: -9px; }
+.cards a.light:focus-visible { outline-color: #2b1d00; }
+@media (hover: hover) { .cards a:hover :is(svg, canvas) { transform: scale(1.06); } nav a:hover { background: #fff; color: #15171c; } }
+/* A last card left alone on its row fills the row. */
+@media (min-width: 901px) { .cards a:last-child:nth-child(3n + 1) { grid-column: 1 / -1; } .cards a:last-child:nth-child(3n + 2) { grid-column: span 2; } }
+@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } .cards a:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (max-width: 560px) {
-  main { grid-auto-rows: 178px; }
-  main a { padding: 14px; justify-content: flex-start; gap: 5px; }
-  main h2 { font-size: 21px; }
-  main p { font-size: 13px; }
-  main p span { display: none; } /* two to a row, so just the name and best score */
-  main svg { width: 187px; }
-  header { padding: 14px; }
+  .cards { grid-auto-rows: 178px; }
+  nav { padding: 6px 10px 10px; gap: 6px; } nav a { flex: 1 1 auto; justify-content: center; padding: 0 6px; font-size: 14px; border-radius: 22px; }
+  .group { padding: 20px 14px 10px; font-size: 20px; }
+  .cards a { padding: 14px; justify-content: flex-start; gap: 5px; }
+  .cards h2 { font-size: 21px; }
+  .cards p { font-size: 13px; }
+  .cards p span { display: none; } /* two to a row, so just the name and best score */
+  .cards svg, .cards canvas { width: 187px; }
+  header { padding: max(14px, env(safe-area-inset-top)) 14px 14px; }
+  main { padding-bottom: env(safe-area-inset-bottom); }
 }
-@media (prefers-reduced-motion: reduce) { main svg { transition: none; } main a:hover svg { transform: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .cards :is(svg, canvas) { transition: none; } .cards a:hover :is(svg, canvas) { transform: none; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Fifteen Small Games</h1>
+  <h1>Small Games</h1>
   <p>Your best scores are saved in this browser.</p>
+  <p id="tip" hidden>To play without the browser bars, add this page to your Home Screen.</p>
 </header>
+<nav aria-label="Kinds of game">
+  <a class="kids" href="kids/index.html"><span aria-hidden="true">🧸</span> Kids</a><a href="#action">Action</a><a href="#drive">Drive</a><a href="#board">Tabletop</a><a href="#puzzles">Puzzles</a>
+</nav>
 <main>
+<section id="action">
+<h2 class="group">Action</h2>
+<div class="cards">
   <a href="games/snake.html" style="--bg:#1f6b45">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <path d="M420 250H250V170H340V90H230" fill="none" stroke="#ffd23f" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
@@ -83,6 +109,135 @@ main a.light:focus-visible { outline-color: #2b1d00; }
     </svg>
     <h2>Drift</h2><p><span>Fly a tiny ship through breaking rocks.<br></span><b data-best="drift"></b></p>
   </a>
+  <a class="light" href="games/flutter.html" style="--bg:#8fd3f4;--ink:#0b2c3d">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <g fill="#23794a"><rect x="318" y="-300" width="62" height="410" rx="12"/><rect x="318" y="212" width="62" height="200" rx="12"/></g><g fill="#ff7f9f"><circle cx="334" cy="92" r="5"/><circle cx="364" cy="74" r="5"/><circle cx="336" cy="234" r="5"/><circle cx="364" cy="256" r="5"/></g><g transform="translate(262 158) rotate(-10)"><ellipse cx="-4" cy="-26" rx="11" ry="18" fill="#fff"/><ellipse cx="12" cy="-26" rx="10" ry="16" fill="#fff"/><ellipse rx="31" ry="23" fill="#ffc92e"/><path d="M-14-20.500v41M1-23v46" stroke="#0b2c3d" stroke-width="8"/><circle cx="19" cy="-5" r="4" fill="#0b2c3d"/></g>
+    </svg>
+    <h2>Flutter</h2><p><span>Flap a bee through the hedges.<br></span><b data-best="flutter"></b></p>
+  </a>
+  <a class="light" href="games/dash.html" style="--bg:#f08a3c;--ink:#2b1200">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <path d="M190 252q0-12 12-12h298v160H190z" fill="#8c2f1b"/><path d="M322 240l8-38 22-16 24 8 12 46z" fill="#4a1a10"/><g transform="translate(222 176) scale(1.5)"><path d="M10 32l-9 9M19 32l10 7" stroke="#0f4a58" stroke-width="7" stroke-linecap="round"/><path d="M3 24l-16-3" stroke="#c22f1b" stroke-width="5" stroke-linecap="round"/><rect width="29" height="33" rx="10" fill="#12788f"/><circle cx="21" cy="11" r="5.500" fill="#fff"/><circle cx="23" cy="11" r="2.600" fill="#2b1200"/></g><g fill="#fff6d8" stroke="#b06a00" stroke-width="4"><circle cx="300" cy="126" r="11"/><circle cx="338" cy="112" r="11"/><circle cx="376" cy="126" r="11"/></g>
+    </svg>
+    <h2>Dash</h2><p><span>Run, jump, don’t trip.<br></span><b data-best="dash"></b></p>
+  </a>
+  <a class="light" href="games/bubbles.html" style="--bg:#c9b8f5;--ink:#22124a">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <circle cx="240" cy="92" r="22" fill="#ff6b7d"/><circle cx="286" cy="92" r="22" fill="#ff6b7d"/><circle cx="332" cy="92" r="22" fill="#fff"/><circle cx="378" cy="92" r="22" fill="#ffb21f"/><circle cx="263" cy="132" r="22" fill="#2f8f66"/><circle cx="309" cy="132" r="22" fill="#fff"/><circle cx="355" cy="132" r="22" fill="#ffb21f"/><circle cx="332" cy="172" r="22" fill="#2f8f66"/><circle cx="300" cy="250" r="22" fill="#ffb21f"/><path d="M306 226l10-28" stroke="#22124a" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>
+    </svg>
+    <h2>Bubbles</h2><p><span>Match three and pop them.<br></span><b data-best="bubbles"></b></p>
+  </a>
+  <a href="games/nibble.html" style="--bg:#3a2a5e">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <g fill="#ffe6b0"><circle cx="236" cy="200" r="6"/><circle cx="262" cy="200" r="6"/></g><path d="M200 156H400M200 244H400" stroke="#7b5cc4" stroke-width="20" stroke-linecap="round"/><g transform="translate(300 200) scale(-1.8 1.8)"><path d="M-10 3Q-18 9-21 0" fill="none" stroke="#ff9db5" stroke-width="3"/><ellipse cx="-1" cy="1" rx="12" ry="9.500" fill="#e9e4f2"/><path d="M4-7L15 2 5 9z" fill="#e9e4f2"/><circle cy="-8" r="5" fill="#ff9db5"/><circle cx="14.500" cy="2" r="2.200" fill="#ff9db5"/><circle cx="7" cy="-1" r="1.900" fill="#17102b"/></g><g transform="translate(370 200) scale(1.9)"><path d="M-12-4L-11-15-3-10 3-10 11-15 12-4z" fill="#ff8a3d"/><circle r="12.500" fill="#ff8a3d"/><g fill="#fff"><circle cx="-5" cy="-2" r="4"/><circle cx="5" cy="-2" r="4"/></g><g fill="#17102b"><circle cx="-6.800" cy="-2" r="2"/><circle cx="3.200" cy="-2" r="2"/></g></g>
+    </svg>
+    <h2>Nibble</h2><p><span>Eat the crumbs, dodge the cats.<br></span><b data-best="nibble"></b></p>
+  </a>
+  <a class="light" href="games/moles.html" style="--bg:#8fd06a;--ink:#0f2408">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <ellipse cx="310" cy="244" rx="86" ry="26" fill="#8a5a33"/><ellipse cx="310" cy="240" rx="68" ry="18" fill="#2d1a0d"/><path d="M260 240V160a50 50 0 0 1 100 0V240q-50 18-100 0z" fill="#7a5238"/><ellipse cx="310" cy="182" rx="30" ry="22" fill="#b98a66"/><ellipse cx="310" cy="168" rx="11" ry="8" fill="#ff8fa3"/><circle cx="291" cy="148" r="6" fill="#1d120b"/><circle cx="329" cy="148" r="6" fill="#1d120b"/><path d="M303 182h14v12h-14z" fill="#fff"/><path d="M234 244a76 26 0 0 0 152 0" fill="none" stroke="#a87042" stroke-width="9"/>
+    </svg>
+    <h2>Whack-a-Mole</h2><p><span>Bop them before they duck.<br></span><b data-best="moles"></b></p>
+  </a>
+</div>
+</section>
+<section id="drive">
+<h2 class="group">Drive and fly</h2>
+<div class="cards">
+  <a href="drive/car.html" style="--bg:#b3262e">
+    <canvas data-art="car" aria-hidden="true"></canvas>
+    <h2>Road Race</h2><p><span>Beat the clock to each checkpoint.<br></span><b data-best="car"></b></p>
+  </a>
+  <a class="light" href="drive/motorbike.html" style="--bg:#ff7a2f;--ink:#2a0f00">
+    <canvas data-art="motorbike" aria-hidden="true"></canvas>
+    <h2>Motorbike</h2><p><span>Weave through fast traffic.<br></span><b data-best="motorbike"></b></p>
+  </a>
+  <a class="light" href="drive/scooter.html" style="--bg:#1fae8e;--ink:#04261e">
+    <canvas data-art="scooter" aria-hidden="true"></canvas>
+    <h2>Scooter Delivery</h2><p><span>Throw parcels to the right doors.<br></span><b data-best="scooter"></b></p>
+  </a>
+  <a class="light" href="drive/bus.html" style="--bg:#ffc52e;--ink:#2e2000">
+    <canvas data-art="bus" aria-hidden="true"></canvas>
+    <h2>Bus Route</h2><p><span>Pick people up, keep to time.<br></span><b data-best="bus"></b></p>
+  </a>
+  <a href="drive/truck.html" style="--bg:#2a4d8f">
+    <canvas data-art="truck" aria-hidden="true"></canvas>
+    <h2>Truck Haul</h2><p><span>Don’t let the load tip off.<br></span><b data-best="truck"></b></p>
+  </a>
+  <a href="drive/train.html" style="--bg:#19734f">
+    <canvas data-art="train" aria-hidden="true"></canvas>
+    <h2>Train Driver</h2><p><span>Signals, stations, smooth stops.<br></span><b data-best="train"></b></p>
+  </a>
+  <a href="drive/plane.html" style="--bg:#3b82d6">
+    <canvas data-art="plane" aria-hidden="true"></canvas>
+    <h2>Pilot</h2><p><span>Take off, fly the rings, land.<br></span><b data-best="plane"></b></p>
+  </a>
+  <a class="light" href="drive/helicopter.html" style="--bg:#f2b233;--ink:#2b1a00">
+    <canvas data-art="helicopter" aria-hidden="true"></canvas>
+    <h2>Helicopter Rescue</h2><p><span>Save people from the flood.<br></span><b data-best="helicopter"></b></p>
+  </a>
+  <a href="drive/boat.html" style="--bg:#0b4f8a">
+    <canvas data-art="boat" aria-hidden="true"></canvas>
+    <h2>Speedboat</h2><p><span>Slalom between the buoys.<br></span><b data-best="boat"></b></p>
+  </a>
+</div>
+</section>
+<section id="board">
+<h2 class="group">Tabletop</h2>
+<div class="cards">
+  <a href="games/chess.html" style="--bg:#46525e">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <path fill="#e6e9ec" d="M232 76h56v56h-56z"/><path fill="#8fa3b5" d="M288 76h56v56h-56z"/><path fill="#e6e9ec" d="M344 76h56v56h-56z"/><path fill="#8fa3b5" d="M232 132h56v56h-56z"/><path fill="#e6e9ec" d="M288 132h56v56h-56z"/><path fill="#8fa3b5" d="M344 132h56v56h-56z"/><path fill="#e6e9ec" d="M232 188h56v56h-56z"/><path fill="#8fa3b5" d="M288 188h56v56h-56z"/><path fill="#e6e9ec" d="M344 188h56v56h-56z"/><g transform="translate(278 116) scale(1.7)" fill="#fff" stroke="#1d262e" stroke-width="1.8" stroke-linejoin="round"><path d="M14 36.500c0-9 9-10 9-17-3 3-6 4-10 4.500L10.500 20l7-9L19 5l4.500 3.500C32 11 34.500 20 33 36.500z"/><circle cx="20.500" cy="14" r="1"/><path d="M9 40v-3.500h27V40z"/></g>
+    </svg>
+    <h2>Chess</h2><p><span>Play the computer, or a friend.<br></span><b data-best="chess"></b></p>
+  </a>
+  <a href="games/checkers.html" style="--bg:#1d5c63">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <rect x="232" y="76" width="56" height="56" fill="#f0e3c8"/><rect x="288" y="76" width="56" height="56" fill="#2f7d78"/><rect x="344" y="76" width="56" height="56" fill="#f0e3c8"/><rect x="232" y="132" width="56" height="56" fill="#2f7d78"/><rect x="288" y="132" width="56" height="56" fill="#f0e3c8"/><rect x="344" y="132" width="56" height="56" fill="#2f7d78"/><rect x="232" y="188" width="56" height="56" fill="#f0e3c8"/><rect x="288" y="188" width="56" height="56" fill="#2f7d78"/><rect x="344" y="188" width="56" height="56" fill="#f0e3c8"/><circle cx="316" cy="109" r="21" fill="#0b2529"/><circle cx="316" cy="104" r="21" fill="#d23b34" stroke="#8f1f1c" stroke-width="5"/><circle cx="260" cy="165" r="21" fill="#0b2529"/><circle cx="260" cy="160" r="21" fill="#fff" stroke="#cfc3a8" stroke-width="5"/><circle cx="316" cy="221" r="21" fill="#0b2529"/><circle cx="316" cy="216" r="21" fill="#fff" stroke="#cfc3a8" stroke-width="5"/><circle cx="372" cy="165" r="21" fill="#0b2529"/><circle cx="372" cy="160" r="21" fill="#d23b34" stroke="#8f1f1c" stroke-width="5"/>
+    </svg>
+    <h2>Checkers</h2><p><span>Jump, capture, get crowned.<br></span><b data-best="checkers"></b></p>
+  </a>
+  <a class="light" href="games/ludo.html" style="--bg:#fff3d6;--ink:#2a2140">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <g transform="rotate(-9 280 150)"><rect x="232" y="102" width="96" height="96" rx="20" fill="#fff" stroke="#2a2140" stroke-width="6"/><circle cx="258" cy="128" r="8" fill="#2a2140"/><circle cx="302" cy="128" r="8" fill="#2a2140"/><circle cx="280" cy="150" r="8" fill="#2a2140"/><circle cx="258" cy="172" r="8" fill="#2a2140"/><circle cx="302" cy="172" r="8" fill="#2a2140"/></g><path d="M348 146q0-30 20-34 20 4 20 34z" fill="#e03a3e"/><circle cx="368" cy="102" r="15" fill="#e03a3e"/><path d="M342 242q0-30 20-34 20 4 20 34z" fill="#1e9e58"/><circle cx="362" cy="198" r="15" fill="#1e9e58"/><path d="M286 268q0-30 20-34 20 4 20 34z" fill="#2a6fdb"/><circle cx="306" cy="224" r="15" fill="#2a6fdb"/><path d="M226 266q0-30 20-34 20 4 20 34z" fill="#f5b800"/><circle cx="246" cy="222" r="15" fill="#f5b800"/>
+    </svg>
+    <h2>Ludo</h2><p><span>Race four pieces home.<br></span><b data-best="ludo"></b></p>
+  </a>
+  <a href="games/four.html" style="--bg:#5b2a9d">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <circle cx="250" cy="100" r="19" fill="#3f1a75"/><circle cx="296" cy="100" r="19" fill="#3f1a75"/><circle cx="342" cy="100" r="19" fill="#ff6b5e"/><circle cx="388" cy="100" r="19" fill="#3f1a75"/><circle cx="250" cy="146" r="19" fill="#3f1a75"/><circle cx="296" cy="146" r="19" fill="#3f1a75"/><circle cx="342" cy="146" r="19" fill="#ffd23f"/><circle cx="388" cy="146" r="19" fill="#ff6b5e"/><circle cx="250" cy="192" r="19" fill="#3f1a75"/><circle cx="296" cy="192" r="19" fill="#ffd23f"/><circle cx="342" cy="192" r="19" fill="#ff6b5e"/><circle cx="388" cy="192" r="19" fill="#ffd23f"/><circle cx="250" cy="238" r="19" fill="#ffd23f"/><circle cx="296" cy="238" r="19" fill="#ff6b5e"/><circle cx="342" cy="238" r="19" fill="#ffd23f"/><circle cx="388" cy="238" r="19" fill="#ff6b5e"/>
+    </svg>
+    <h2>Four in a Row</h2><p><span>Line up four before they do.<br></span><b data-best="four"></b></p>
+  </a>
+  <a class="light" href="games/dots.html" style="--bg:#ffd84a;--ink:#1c2541">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <rect x="244" y="90" width="64" height="64" fill="#bcd6ff"/><rect x="308" y="154" width="64" height="64" fill="#ffb9ac"/><g fill="none" stroke-width="9" stroke-linecap="round"><path d="M244 90h64v64h-64z" stroke="#1769e0"/><path d="M308 154h64v64h-64z" stroke="#e2432e"/><path d="M244 218h64" stroke="#1769e0"/></g><g fill="#1c2541"><circle cx="244" cy="90" r="9"/><circle cx="244" cy="154" r="9"/><circle cx="244" cy="218" r="9"/><circle cx="308" cy="90" r="9"/><circle cx="308" cy="154" r="9"/><circle cx="308" cy="218" r="9"/><circle cx="372" cy="90" r="9"/><circle cx="372" cy="154" r="9"/><circle cx="372" cy="218" r="9"/></g>
+    </svg>
+    <h2>Dots and Boxes</h2><p><span>Close more boxes than they do.<br></span><b data-best="dots"></b></p>
+  </a>
+  <a href="games/solitaire.html" style="--bg:#7a1f33">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
+      <g transform="rotate(-14 251 175)"><rect x="206" y="112" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="228" y="146" font-size="30" fill="#1d1d26">Q</text><text x="254" y="212" font-size="58" fill="#1d1d26">♠&#xFE0E;</text></g><g transform="rotate(0 295 161)"><rect x="250" y="98" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="272" y="132" font-size="30" fill="#c21f2e">J</text><text x="298" y="198" font-size="58" fill="#c21f2e">♥&#xFE0E;</text></g><g transform="rotate(13 339 171)"><rect x="294" y="108" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="316" y="142" font-size="30" fill="#1d1d26">10</text><text x="342" y="208" font-size="58" fill="#1d1d26">♣&#xFE0E;</text></g>
+    </svg>
+    <h2>Solitaire</h2><p><span>Sort the deck, ace to king.<br></span><b data-best="solitaire"></b></p>
+  </a>
+  <a href="games/pairs.html" style="--bg:#c2356c">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <g fill="#7d1a42"><rect x="222" y="78" width="78" height="78" rx="9"/><rect x="310" y="166" width="78" height="78" rx="9"/></g><g fill="none" stroke="#c2356c" stroke-width="7"><circle cx="261" cy="117" r="15"/><circle cx="349" cy="205" r="15"/></g><g fill="#fff"><rect x="310" y="78" width="78" height="78" rx="9"/><rect x="222" y="166" width="78" height="78" rx="9"/></g><path id="h" d="M349 144c-26-18-28-33-23-41 7-10 18-8 23 2 5-10 16-12 23-2 5 8 3 23-23 41z" fill="#d6263f"/><use href="#h" transform="translate(-88 88)"/>
+    </svg>
+    <h2>Pairs</h2><p><span>Remember where they were.<br></span><b data-best="pairs-small"></b></p>
+  </a>
+  <a href="games/hockey.html" style="--bg:#0f6fae">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+      <path d="M200 170H400" stroke="#6fb4e0" stroke-width="5"/><circle cx="310" cy="170" r="50" fill="none" stroke="#6fb4e0" stroke-width="5"/><circle cx="352" cy="96" r="32" fill="#ab2614"/><circle cx="352" cy="92" r="27" fill="#e2432e"/><circle cx="352" cy="92" r="11" fill="#ffc4ba"/><circle cx="256" cy="240" r="32" fill="#0b2f6b"/><circle cx="256" cy="236" r="27" fill="#2f86ff"/><circle cx="256" cy="236" r="11" fill="#cfe2ff"/><circle cx="300" cy="160" r="19" fill="#0b2f4a"/><circle cx="300" cy="160" r="12" fill="none" stroke="#ffcf33" stroke-width="4"/>
+    </svg>
+    <h2>Air Hockey</h2><p><span>Beat the computer, or a friend.<br></span><b data-best="hockey"></b></p>
+  </a>
+</div>
+</section>
+<section id="puzzles">
+<h2 class="group">Puzzles</h2>
+<div class="cards">
   <a class="light" href="games/merge.html" style="--bg:#f2b21b;--ink:#2b1d00">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
       <rect x="300" y="70" width="84" height="84" rx="10" fill="#fff"/><text x="342" y="126" font-size="40" fill="#2b1d00">4</text>
@@ -100,23 +255,11 @@ main a.light:focus-visible { outline-color: #2b1d00; }
     </svg>
     <h2>Minesweeper</h2><p><span>Read the numbers, flag the mines.<br></span><b data-best="mines-easy"></b></p>
   </a>
-  <a href="games/chess.html" style="--bg:#46525e">
-    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <path fill="#e6e9ec" d="M232 76h56v56h-56z"/><path fill="#8fa3b5" d="M288 76h56v56h-56z"/><path fill="#e6e9ec" d="M344 76h56v56h-56z"/><path fill="#8fa3b5" d="M232 132h56v56h-56z"/><path fill="#e6e9ec" d="M288 132h56v56h-56z"/><path fill="#8fa3b5" d="M344 132h56v56h-56z"/><path fill="#e6e9ec" d="M232 188h56v56h-56z"/><path fill="#8fa3b5" d="M288 188h56v56h-56z"/><path fill="#e6e9ec" d="M344 188h56v56h-56z"/><g transform="translate(278 116) scale(1.7)" fill="#fff" stroke="#1d262e" stroke-width="1.8" stroke-linejoin="round"><path d="M14 36.500c0-9 9-10 9-17-3 3-6 4-10 4.500L10.500 20l7-9L19 5l4.500 3.500C32 11 34.500 20 33 36.500z"/><circle cx="20.500" cy="14" r="1"/><path d="M9 40v-3.500h27V40z"/></g>
-    </svg>
-    <h2>Chess</h2><p><span>Play the computer, or a friend.<br></span><b data-best="chess"></b></p>
-  </a>
-  <a class="light" href="games/flutter.html" style="--bg:#8fd3f4;--ink:#0b2c3d">
-    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <g fill="#23794a"><rect x="318" y="-300" width="62" height="410" rx="12"/><rect x="318" y="212" width="62" height="200" rx="12"/></g><g fill="#ff7f9f"><circle cx="334" cy="92" r="5"/><circle cx="364" cy="74" r="5"/><circle cx="336" cy="234" r="5"/><circle cx="364" cy="256" r="5"/></g><g transform="translate(262 158) rotate(-10)"><ellipse cx="-4" cy="-26" rx="11" ry="18" fill="#fff"/><ellipse cx="12" cy="-26" rx="10" ry="16" fill="#fff"/><ellipse rx="31" ry="23" fill="#ffc92e"/><path d="M-14-20.500v41M1-23v46" stroke="#0b2c3d" stroke-width="8"/><circle cx="19" cy="-5" r="4" fill="#0b2c3d"/></g>
-    </svg>
-    <h2>Flutter</h2><p><span>Flap a bee through the hedges.<br></span><b data-best="flutter"></b></p>
-  </a>
-  <a href="games/solitaire.html" style="--bg:#7a1f33">
+  <a class="light" href="games/sudoku.html" style="--bg:#e4e9f1;--ink:#18233a">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
-      <g transform="rotate(-14 251 175)"><rect x="206" y="112" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="228" y="146" font-size="30" fill="#1d1d26">Q</text><text x="254" y="212" font-size="58" fill="#1d1d26">♠&#xFE0E;</text></g><g transform="rotate(0 295 161)"><rect x="250" y="98" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="272" y="132" font-size="30" fill="#c21f2e">J</text><text x="298" y="198" font-size="58" fill="#c21f2e">♥&#xFE0E;</text></g><g transform="rotate(13 339 171)"><rect x="294" y="108" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="316" y="142" font-size="30" fill="#1d1d26">10</text><text x="342" y="208" font-size="58" fill="#1d1d26">♣&#xFE0E;</text></g>
+      <rect x="226" y="80" width="162" height="162" fill="#18233a"/><rect x="229" y="83" width="50" height="50" fill="#fff"/><text x="254" y="120" font-size="34" fill="#18233a">5</text><rect x="282" y="83" width="50" height="50" fill="#fff"/><rect x="335" y="83" width="50" height="50" fill="#fff"/><text x="360" y="120" font-size="34" fill="#18233a">3</text><rect x="229" y="136" width="50" height="50" fill="#fff"/><rect x="282" y="136" width="50" height="50" fill="#ffe07a"/><text x="307" y="173" font-size="34" fill="#1f5fd0">7</text><rect x="335" y="136" width="50" height="50" fill="#fff"/><rect x="229" y="189" width="50" height="50" fill="#fff"/><text x="254" y="226" font-size="34" fill="#1f5fd0">6</text><rect x="282" y="189" width="50" height="50" fill="#fff"/><rect x="335" y="189" width="50" height="50" fill="#fff"/><text x="360" y="226" font-size="34" fill="#18233a">9</text>
     </svg>
-    <h2>Solitaire</h2><p><span>Sort the deck, ace to king.<br></span><b data-best="solitaire"></b></p>
+    <h2>Sudoku</h2><p><span>A fresh puzzle every day.<br></span><b data-best="sudoku-daily"></b></p>
   </a>
   <a class="light" href="games/words.html" style="--bg:#bcd63a;--ink:#1f2600">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
@@ -124,43 +267,30 @@ main a.light:focus-visible { outline-color: #2b1d00; }
     </svg>
     <h2>Five Letters</h2><p><span>A new word to find each day.<br></span><b data-best="words"></b></p>
   </a>
-  <a href="games/four.html" style="--bg:#5b2a9d">
-    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <circle cx="250" cy="100" r="19" fill="#3f1a75"/><circle cx="296" cy="100" r="19" fill="#3f1a75"/><circle cx="342" cy="100" r="19" fill="#ff6b5e"/><circle cx="388" cy="100" r="19" fill="#3f1a75"/><circle cx="250" cy="146" r="19" fill="#3f1a75"/><circle cx="296" cy="146" r="19" fill="#3f1a75"/><circle cx="342" cy="146" r="19" fill="#ffd23f"/><circle cx="388" cy="146" r="19" fill="#ff6b5e"/><circle cx="250" cy="192" r="19" fill="#3f1a75"/><circle cx="296" cy="192" r="19" fill="#ffd23f"/><circle cx="342" cy="192" r="19" fill="#ff6b5e"/><circle cx="388" cy="192" r="19" fill="#ffd23f"/><circle cx="250" cy="238" r="19" fill="#ffd23f"/><circle cx="296" cy="238" r="19" fill="#ff6b5e"/><circle cx="342" cy="238" r="19" fill="#ffd23f"/><circle cx="388" cy="238" r="19" fill="#ff6b5e"/>
-    </svg>
-    <h2>Four in a Row</h2><p><span>Line up four before they do.<br></span><b data-best="four"></b></p>
-  </a>
-  <a class="light" href="games/dash.html" style="--bg:#f08a3c;--ink:#2b1200">
-    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <path d="M190 252q0-12 12-12h298v160H190z" fill="#8c2f1b"/><path d="M322 240l8-38 22-16 24 8 12 46z" fill="#4a1a10"/><g transform="translate(222 176) scale(1.5)"><path d="M10 32l-9 9M19 32l10 7" stroke="#0f4a58" stroke-width="7" stroke-linecap="round"/><path d="M3 24l-16-3" stroke="#c22f1b" stroke-width="5" stroke-linecap="round"/><rect width="29" height="33" rx="10" fill="#12788f"/><circle cx="21" cy="11" r="5.500" fill="#fff"/><circle cx="23" cy="11" r="2.600" fill="#2b1200"/></g><g fill="#fff6d8" stroke="#b06a00" stroke-width="4"><circle cx="300" cy="126" r="11"/><circle cx="338" cy="112" r="11"/><circle cx="376" cy="126" r="11"/></g>
-    </svg>
-    <h2>Dash</h2><p><span>Run, jump, don’t trip.<br></span><b data-best="dash"></b></p>
-  </a>
-  <a class="light" href="games/bubbles.html" style="--bg:#c9b8f5;--ink:#22124a">
-    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <circle cx="240" cy="92" r="22" fill="#ff6b7d"/><circle cx="286" cy="92" r="22" fill="#ff6b7d"/><circle cx="332" cy="92" r="22" fill="#fff"/><circle cx="378" cy="92" r="22" fill="#ffb21f"/><circle cx="263" cy="132" r="22" fill="#2f8f66"/><circle cx="309" cy="132" r="22" fill="#fff"/><circle cx="355" cy="132" r="22" fill="#ffb21f"/><circle cx="332" cy="172" r="22" fill="#2f8f66"/><circle cx="300" cy="250" r="22" fill="#ffb21f"/><path d="M306 226l10-28" stroke="#22124a" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>
-    </svg>
-    <h2>Bubbles</h2><p><span>Match three and pop them.<br></span><b data-best="bubbles"></b></p>
-  </a>
-  <a href="games/pairs.html" style="--bg:#c2356c">
-    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
-      <g fill="#7d1a42"><rect x="222" y="78" width="78" height="78" rx="9"/><rect x="310" y="166" width="78" height="78" rx="9"/></g><g fill="none" stroke="#c2356c" stroke-width="7"><circle cx="261" cy="117" r="15"/><circle cx="349" cy="205" r="15"/></g><g fill="#fff"><rect x="310" y="78" width="78" height="78" rx="9"/><rect x="222" y="166" width="78" height="78" rx="9"/></g><path id="h" d="M349 144c-26-18-28-33-23-41 7-10 18-8 23 2 5-10 16-12 23-2 5 8 3 23-23 41z" fill="#d6263f"/><use href="#h" transform="translate(-88 88)"/>
-    </svg>
-    <h2>Pairs</h2><p><span>Remember where they were.<br></span><b data-best="pairs-small"></b></p>
-  </a>
-  <a class="light" href="games/sudoku.html" style="--bg:#e4e9f1;--ink:#18233a">
+  <a class="light" href="games/search.html" style="--bg:#ffd9c2;--ink:#3b1420">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
-      <rect x="226" y="80" width="162" height="162" fill="#18233a"/><rect x="229" y="83" width="50" height="50" fill="#fff"/><text x="254" y="120" font-size="34" fill="#18233a">5</text><rect x="282" y="83" width="50" height="50" fill="#fff"/><rect x="335" y="83" width="50" height="50" fill="#fff"/><text x="360" y="120" font-size="34" fill="#18233a">3</text><rect x="229" y="136" width="50" height="50" fill="#fff"/><rect x="282" y="136" width="50" height="50" fill="#ffe07a"/><text x="307" y="173" font-size="34" fill="#1f5fd0">7</text><rect x="335" y="136" width="50" height="50" fill="#fff"/><rect x="229" y="189" width="50" height="50" fill="#fff"/><text x="254" y="226" font-size="34" fill="#1f5fd0">6</text><rect x="282" y="189" width="50" height="50" fill="#fff"/><rect x="335" y="189" width="50" height="50" fill="#fff"/><text x="360" y="226" font-size="34" fill="#18233a">9</text>
+      <path d="M246 146H378" stroke="#ff8fa8" stroke-width="38" stroke-linecap="round"/><path d="M246 102H334" stroke="#ffc247" stroke-width="38" stroke-linecap="round"/><g font-size="32" fill="#3b1420"><text x="246" y="114">S</text><text x="290" y="114">U</text><text x="334" y="114">N</text><text x="378" y="114">K</text><text x="246" y="158">A</text><text x="290" y="158">W</text><text x="334" y="158">O</text><text x="378" y="158">R</text><text x="246" y="202">D</text><text x="290" y="202">T</text><text x="334" y="202">L</text><text x="378" y="202">E</text><text x="246" y="246">S</text><text x="290" y="246">I</text><text x="334" y="246">P</text><text x="378" y="246">N</text></g>
     </svg>
-    <h2>Sudoku</h2><p><span>A fresh puzzle every day.<br></span><b data-best="sudoku-daily"></b></p>
+    <h2>Word Search</h2><p><span>Find the hidden words.<br></span><b data-best="search-easy"></b></p>
   </a>
+  <a href="games/nonograms.html" style="--bg:#2b3a67">
+    <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
+      <rect x="252" y="104" width="136" height="136" fill="#fff"/><rect x="254" y="106" width="30" height="30" rx="3" fill="#dfe6f7"/><rect x="288" y="106" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="322" y="106" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="356" y="106" width="30" height="30" rx="3" fill="#dfe6f7"/><rect x="254" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="288" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="322" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="356" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="254" y="174" width="30" height="30" rx="3" fill="#dfe6f7"/><rect x="288" y="174" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="322" y="174" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="356" y="174" width="30" height="30" rx="3" fill="#dfe6f7"/><rect x="254" y="208" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="288" y="208" width="30" height="30" rx="3" fill="#dfe6f7"/><rect x="322" y="208" width="30" height="30" rx="3" fill="#dfe6f7"/><rect x="356" y="208" width="30" height="30" rx="3" fill="#ff8a5c"/><g font-size="22" fill="#fff"><text x="269" y="94">1</text><text x="236" y="129">2</text><text x="303" y="94">3</text><text x="236" y="163">4</text><text x="337" y="94">3</text><text x="236" y="197">2</text><text x="371" y="94">1</text><text x="236" y="231">1</text></g>
+    </svg>
+    <h2>Nonograms</h2><p><span>Numbers that hide a picture.<br></span><b data-best="nono-5"></b></p>
+  </a>
+</div>
+</section>
 </main>
-<script src="shared/arcade.js"></script>
+<script src="shared/arcade.js?v=3"></script>
+<script src="shared/road.js?v=3"></script>
 <script>
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const SAY = {
   'mines-easy': v => `Best easy time ${v}s`, 'pairs-small': v => `Best ${v} turns`, 'sudoku-daily': v => `Best daily ${clock(v)}`,
   solitaire: v => `Best time ${clock(v)}`, words: v => `Best streak ${v}`,
+  'search-easy': v => `Best easy time ${clock(v)}`, 'nono-5': v => `Best small time ${clock(v)}`,
+  ...Object.fromEntries(['checkers', 'ludo', 'dots', 'hockey'].map(k => [k, v => `${v} ${v === 1 ? 'win' : 'wins'}`])),
   chess: v => `${v} ${v === 1 ? 'win' : 'wins'}`, four: v => `${v} ${v === 1 ? 'win' : 'wins'}`,
 };
 function showBests() {
@@ -170,6 +300,20 @@ function showBests() {
   }
 }
 showBests();
+// The Drive cards use the games' own drawings of each vehicle.
+const { Art, box, ball, poly } = Road, ROAD = c => { poly(c, '#00000038', -14, 6, 14, 6, 3.6, -9, -3.6, -9); for (const [y, w] of [[3.6, 0.45], [-3.6, 0.24], [-6.4, 0.16]]) box(c, -w / 2, y - 1.4, w, 1.4, 0, '#ffffffa0'); };
+const PICTURES = {
+  car(c) { ROAD(c); Art.car(c, { c: '#ffd23f' }); }, motorbike(c) { ROAD(c); c.save(); c.scale(1.5, 1.5); c.rotate(-0.28); Art.bike(c, { c: '#fff', helmet: '#2f80ed' }); c.restore(); }, scooter(c) { ROAD(c); c.save(); c.scale(1.5, 1.5); Art.scooter(c, { c: '#e8433f' }); c.restore(); },
+  bus(c) { ROAD(c); Art.bus(c, { c: '#e8433f' }); }, truck(c) { ROAD(c); Art.truck(c, { crates: 6, sway: 0.6 }); }, boat(c) { ball(c, 0, 0.6, 8, '#ffffff30', 1.2); c.save(); c.rotate(-0.1); c.scale(1.3, 1.3); Art.boat(c, { c: '#e8433f' }); c.restore(); c.save(); c.translate(-6, 0.4); Art.buoy(c, { c: '#e8303a' }); c.restore(); },
+  train(c) { poly(c, '#00000038', -9, 6, 9, 6, 2.6, -9, -2.6, -9); box(c, -3, -8.4, 6, 8, 1.4, '#ffd23f'); box(c, -2.4, -7.2, 4.8, 2.8, 0.5, '#bfe4f5'); box(c, -3, -3.4, 6, 0.8, 0, '#d9232e'); for (const x of [-2, 2]) ball(c, x, -1.7, 0.5, '#fff6cf'); box(c, -2.6, -0.6, 5.2, 0.9, 0.2, '#30343f'); },
+  plane(c) { c.save(); c.translate(0, -5); c.rotate(-0.22); c.scale(1.25, 1.25); box(c, -6.4, -0.5, 12.8, 0.6, 0.25, '#fff'); for (const x of [-6.4, 4.8]) box(c, x, -0.5, 1.6, 0.6, 0.25, '#e8433f'); box(c, -2.2, -0.8, 4.4, 0.36, 0.15, '#e8433f'); box(c, -0.17, -2.8, 0.36, 2.4, 0.15, '#e8433f'); ball(c, 0, -0.1, 1.2, '#fff'); ball(c, 0, -0.1, 0.72, '#c9d3e6'); for (const x of [-3, 3]) ball(c, x, 0.2, 0.55, '#8d95a8'); c.restore(); },
+  helicopter(c) { c.save(); c.translate(1, -1.6); c.scale(0.085, 0.085); c.rotate(0.06); c.scale(-1, 1); box(c, -78, -36, 58, 8, 4, '#c92f2c'); poly(c, '#c92f2c', -80, -52, -66, -34, -80, -26); ball(c, 0, -28, 34, '#e8433f', 22); c.fillStyle = '#dff3fc'; c.beginPath(); c.ellipse(13, -30, 19, 15, 0, -1.4, 1.2); c.lineTo(8, -20); c.fill(); box(c, -28, -4, 58, 4, 2, '#30343f'); box(c, -3, -60, 6, 12, 0, '#30343f'); box(c, -62, -63, 124, 5, 2.5, '#30343f'); c.restore(); },
+};
+function paint() {
+  for (const v of document.querySelectorAll('canvas[data-art]')) { const w = v.clientWidth, h = v.clientHeight, d = devicePixelRatio || 1; v.width = w * d; v.height = h * d; const c = v.getContext('2d'); c.scale(d, d); c.translate(w * 0.7, h * 0.86); c.scale(w / 23, w / 23); PICTURES[v.dataset.art](c); }
+}
+paint(); addEventListener('resize', paint);
+document.getElementById('tip').hidden = Arcade.installed || !matchMedia('(pointer: coarse)').matches;
 addEventListener('pageshow', showBests); // refresh when coming back from a game
 </script>
 </body>

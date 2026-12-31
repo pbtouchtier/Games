@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2b233">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Helicopter Rescue</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #f2b233; --ink: #2b1a00; --field: #12304a; --field-ink: #fff; --pop: #e8433f; --pop-ink: #fff; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+// Side view of a flooded town. Land on a roof to pick people up, then take them to the hospital.
+const { W, H, any, clamp } = Road, SEA = H - 54, SEATS = 4, BASE = { x: 40, w: 230, top: SEA - 70 }, SPREAD = 330;
+let me, roofs, birds, score, saved, wave, craft, fuel, note, camera, spin, crashed, shards, world;
+function flood() {
+  roofs = []; const n = 4 + wave; for (let i = 0; i < n; i++) { const w = 130 + Math.random() * 60, tall = 50 + Math.random() * Math.min(H * 0.42, 110 + wave * 30); roofs.push({ x: 430 + i * SPREAD + Math.random() * 90, w, top: SEA - tall, people: i % 2 && Math.random() < 0.35 ? 0 : 1 + Math.floor(Math.random() * 3), c: any(['#d98c6a', '#c9b37a', '#8fa8c9', '#b58fc4', '#8fc4a0']) }); }
+  if (!roofs.some(r => r.people)) roofs[0].people = 2; world = 430 + n * SPREAD + 260; birds = Array.from({ length: Math.min(7, wave) }, (_, i) => ({ x: 700 + i * 370 % (world - 700), y: H * 0.15 + Math.random() * H * 0.35, v: (60 + wave * 12) * any([-1, 1]), t: Math.random() * 7 }));
+  note = { text: wave === 1 ? 'Land on the roofs to pick people up' : `Flood ${wave}: more people need help`, left: 3 };
+}
+function fresh() { me = { x: BASE.x + 125, y: BASE.top, vx: 0, vy: 0, tilt: 0, face: 1, aboard: 0, on: BASE, load: 0 }; fuel = 100; crashed = 0; shards = []; }
+const waiting = () => roofs.reduce((n, r) => n + r.people, 0);
+const game = Arcade.canvasGame({
+  id: 'helicopter', title: 'Helicopter Rescue', width: W, height: H, home: '../index.html#drive', stats: { craft: 'Lives', aboard: 'Aboard', saved: 'Saved', score: 'Score' }, intro: 'Land softly on the roofs, pick up the stranded people and fly them to the hospital. It has room for four.',
+  hint: '↑ to rise, ← → to fly along. Let go to come down. P to pause.', touchHint: 'Hold ▲ to rise and let go to come down slowly.', keys: Road.KEYS, pad: [['←', 'ArrowLeft', 'Fly left'], ['→', 'ArrowRight', 'Fly right'], ['▲', 'ArrowUp', 'Rise']],
+  reset() { wave = 1; score = 0; saved = 0; craft = 3; spin = 0; flood(); fresh(); camera = 0; hud(); },
+  update(dt) {
+    note.left -= dt; spin += dt * 40; const c = Road.input(game.held); for (const b of birds) { b.t += dt * 9; b.x += b.v * dt; if (b.x < 360 || b.x > world) { b.v *= -1; b.x = clamp(b.x, 360, world); } }
+    if (crashed > 0) { for (const s of shards) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 420 * dt; } if ((crashed -= dt) <= 0) { if (craft) { fresh(); hud(); } else { const top = Arcade.best('helicopter', score); game.over('Mission over', `You saved ${saved} ${saved === 1 ? 'person' : 'people'} and scored ${score}${score && score === top ? ', your best yet' : ''}.`); } } return; }
+    const side = (c.right ? 1 : 0) - (c.left ? 1 : 0); if (side) me.face = side;
+    if (me.on) {
+      me.vx = me.vy = 0; me.tilt *= 1 - Math.min(1, dt * 8); fuel = me.on === BASE ? Math.min(100, fuel + 45 * dt) : fuel; me.load -= dt;
+      if (me.load <= 0) { // one person at a time climbs in or out
+        if (me.on === BASE && me.aboard) { me.aboard--; saved++; score += 100; me.load = 0.3; Arcade.beep(520 + me.aboard * 60, 150, { to: 780, type: 'triangle', vol: 0.08 }); if (!me.aboard && !waiting()) { score += 250; wave++; flood(); Arcade.beep(520, 450, { to: 1040, type: 'triangle', vol: 0.09 }); } }
+        else if (me.on.people && me.aboard < SEATS) { me.on.people--; me.aboard++; me.load = 0.45; Arcade.beep(420, 110, { to: 560, type: 'triangle', vol: 0.07 }); if (me.aboard === SEATS) note = { text: 'Full! Back to the hospital', left: 1.8 }; else if (!waiting()) note = { text: 'That’s everyone. Back to the hospital', left: 2 }; } hud();
+      }
+      if (c.gas && me.load < 0.25) { me.on = null; me.vy = -60; } camera += (clamp(me.x - W * 0.42, 0, world - W * 0.6) - camera) * Math.min(1, dt * 4); return;
+    }
+    const lift = fuel > 0 && c.gas; me.vy += (lift ? -330 : 190) * dt; me.vx += side * (fuel > 0 ? 330 : 60) * dt; me.vx *= Math.exp(-1.1 * dt); me.vy *= Math.exp(-0.9 * dt); me.tilt += (side * 0.22 + me.vx / 1500 - me.tilt) * Math.min(1, dt * 5);
+    const oldY = me.y; me.x = clamp(me.x + me.vx * dt, 40, world); me.y += me.vy * dt; if (me.y < 66) { me.y = 66; me.vy = Math.max(0, me.vy); } fuel = Math.max(0, fuel - (lift ? 2.6 : 1.5) * dt); if (fuel < 25 && note.left < 0) note = { text: fuel ? 'Low fuel! Refill at the hospital' : 'Out of fuel!', left: 0.6 };
+    for (const r of [BASE, ...roofs]) if (me.x + 34 > r.x && me.x - 34 < r.x + r.w && me.y > r.top) {
+      const above = oldY <= r.top + 6 && me.x > r.x - 8 && me.x < r.x + r.w + 8; if (above && me.vy < 175 && Math.abs(me.vx) < 150) { me.y = r.top; me.on = r; me.load = 0.35; if (me.vy < 70) score += r.people || r === BASE ? 10 : 0; Arcade.beep(160, 70, { vol: 0.04 }); hud(); return; } return crash(above ? 'Too fast! Land gently' : 'You hit a building');
+    }
+    if (me.y > SEA + 4) return crash('Into the water!'); for (const b of birds) if (Math.abs(b.x - me.x) < 46 && Math.abs(b.y - (me.y - 26)) < 30) return crash('Bird strike!');
+    camera += (clamp(me.x + me.vx * 0.35 - W * 0.45, 0, world - W * 0.6) - camera) * Math.min(1, dt * 3.5);
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#c9dfea'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#ffffffb8'; for (let i = 0; i < 9; i++) { const x = ((i * 293 - camera * 0.25) % (W + 260) + W + 260) % (W + 260) - 130, y = 60 + (i * 83) % (H * 0.36); for (const [a, b, r] of [[-30, 4, 20], [0, -6, 30], [32, 4, 21]]) { ctx.beginPath(); ctx.arc(x + a, y + b, r, 0, 7); ctx.fill(); } }
+    ctx.fillStyle = '#a8c2cf'; for (let i = 0; i < 16; i++) { const x = ((i * 131 - camera * 0.5) % (W + 300) + W + 300) % (W + 300) - 150, h = 70 + (i * 57) % 130; ctx.fillRect(x, SEA - h, 80, h); }
+    ctx.save(); ctx.translate(-camera, 0); Road.box(ctx, BASE.x, BASE.top, BASE.w, 200, 6, '#fff'); Road.box(ctx, BASE.x, BASE.top, BASE.w, 10, 3, '#e8433f'); Road.box(ctx, BASE.x + 95, BASE.top + 22, 14, 42, 0, '#e8433f'); Road.box(ctx, BASE.x + 81, BASE.top + 36, 42, 14, 0, '#e8433f'); for (const x of [18, 48, 150, 185]) Road.box(ctx, BASE.x + x, BASE.top + 26, 20, 24, 2, '#8cc3dd');
+    for (const r of roofs) { Road.box(ctx, r.x, r.top, r.w, SEA - r.top + 60, 4, r.c); Road.box(ctx, r.x - 6, r.top, r.w + 12, 9, 3, '#4a3b35'); for (let y = r.top + 24; y < SEA - 24; y += 38) for (let x = r.x + 16; x < r.x + r.w - 20; x += 34) Road.box(ctx, x, y, 17, 20, 2, '#ffffff80'); for (let i = 0; i < r.people; i++) { const x = r.x + r.w * 0.5 + (i - 1) * 21 + (me.on === r ? -me.face * 48 : 0), wave2 = Math.sin(spin * 0.2 + i * 2) * 4; Road.box(ctx, x - 5, r.top - 21, 10, 21, 4, ['#e8433f', '#ffb01f', '#7a3fc4'][i % 3]); Road.ball(ctx, x, r.top - 27, 6.5, '#8a5a3c'); ctx.strokeStyle = '#8a5a3c'; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.moveTo(x - 5, r.top - 17); ctx.lineTo(x - 12, r.top - 31 + wave2); ctx.moveTo(x + 5, r.top - 17); ctx.lineTo(x + 12, r.top - 31 - wave2); ctx.stroke(); } }
+    for (const b of birds) { ctx.strokeStyle = '#2b3440'; ctx.lineWidth = 5; ctx.lineCap = 'round'; const f = Math.sin(b.t) * 11; ctx.beginPath(); ctx.moveTo(b.x - 19, b.y - f); ctx.quadraticCurveTo(b.x - 7, b.y - 9, b.x, b.y); ctx.quadraticCurveTo(b.x + 7, b.y - 9, b.x + 19, b.y - f); ctx.stroke(); }
+    if (crashed <= 0) {
+      ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(me.tilt); ctx.scale(me.face, 1); Road.box(ctx, -78, -36, 58, 8, 4, '#c92f2c'); poly(ctx, '#c92f2c', -80, -52, -66, -34, -80, -26); ctx.strokeStyle = '#30343f'; ctx.lineWidth = 3; const t = spin * 1.4; ctx.beginPath(); ctx.moveTo(-78 + Math.cos(t) * 12, -38 + Math.sin(t) * 12); ctx.lineTo(-78 - Math.cos(t) * 12, -38 - Math.sin(t) * 12); ctx.stroke();
+      Road.ball(ctx, 0, -28, 34, '#e8433f', 22); ctx.fillStyle = '#cdeaf8'; ctx.beginPath(); ctx.ellipse(13, -30, 19, 15, 0, -1.4, 1.2); ctx.lineTo(8, -20); ctx.fill(); Road.box(ctx, -17, -34, 13, 12, 3, '#fff'); Road.box(ctx, -12.2, -32.5, 3.4, 9, 0, '#e8433f'); Road.box(ctx, -15, -29.7, 9, 3.4, 0, '#e8433f');
+      ctx.strokeStyle = '#30343f'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(-28, -2); ctx.lineTo(30, -2); ctx.moveTo(-14, -9); ctx.lineTo(-17, -2); ctx.moveTo(14, -9); ctx.lineTo(17, -2); ctx.stroke(); Road.box(ctx, -3, -60, 6, 12, 0, '#30343f'); const w = Math.abs(Math.cos(spin)) * 56 + 14; Road.box(ctx, -w, -62, w * 2, 5, 2.5, '#30343f'); ctx.restore();
+    }
+    ctx.restore(); for (const s of shards) { ctx.fillStyle = s.c; ctx.fillRect(s.x - 6, s.y - 6, 12, 12); }
+    ctx.fillStyle = '#3f8fc0e6'; ctx.beginPath(); ctx.moveTo(0, H); for (let x = 0; x <= W + 20; x += 20) ctx.lineTo(x, SEA + 10 + Math.sin((x + camera) / 38 + spin * 0.05) * 4); ctx.lineTo(W, H); ctx.fill(); if (game.state === 'ready') return;
+    Road.box(ctx, 14, 14, 172, 36, 18, '#15171ccc'); Road.text(ctx, 'Fuel', 46, 33, 16, '#fff'); Road.box(ctx, 74, 26, 98, 12, 6, '#ffffff30'); Road.box(ctx, 74, 26, Math.max(12, 98 * fuel / 100), 12, 6, fuel < 25 ? '#ff6b5e' : '#4fdc85');
+    const need = me.aboard === SEATS || (!waiting() && me.aboard) ? BASE : roofs.filter(r => r.people).sort((a, b) => Math.abs(a.x - me.x) - Math.abs(b.x - me.x))[0]; if (need && !me.on) { const x = need.x + need.w / 2 - camera; if (x < 0 || x > W) { Road.ball(ctx, x < 0 ? 38 : W - 38, H * 0.5, 25, '#15171ccc'); Road.text(ctx, x < 0 ? '←' : '→', x < 0 ? 38 : W - 38, H * 0.5 + 1, 27, need === BASE ? '#ff8f86' : '#ffd23f'); } }
+    if (game.state === 'playing') { ctx.save(); ctx.translate(0, 40); Road.banner(ctx, note); ctx.restore(); }
+  },
+});
+const { poly } = Road;
+function crash(why) { craft--; crashed = 1.5; note = { text: why, left: 1.6 }; Arcade.beep(220, 600, { to: 40, type: 'sawtooth', vol: 0.07 }); shards = Array.from({ length: 24 }, () => ({ x: me.x - camera, y: me.y - 26, vx: (Math.random() - 0.5) * 460, vy: -Math.random() * 380, c: any(['#e8433f', '#cdeaf8', '#30343f', '#ffb01f']) })); if (me.aboard) { roofs[0].people += me.aboard; me.aboard = 0; } hud(); }
+function hud() { game.ui.stat('craft', craft); game.ui.stat('aboard', `${me?.aboard || 0}/${SEATS}`); game.ui.stat('saved', saved); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

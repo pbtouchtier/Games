@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f6fae">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Air Hockey</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #0f6fae; --ink: #fff; --field: #eaf6ff; --field-ink: #0b2f4a; --pop: #ffcf33; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script>
+const W = 500, H = Arcade.fieldHeight(W, 760, 900), PUCK = 24, MALLET = 40, GOAL = 212, WIN = 7;
+const SKILL = { easy: { speed: 330, lag: 0.35 }, medium: { speed: 560, lag: 0.14 }, hard: { speed: 880, lag: 0 } };
+let mode = Arcade.store.get('hockey.mode', 'easy'); if (!SKILL[mode] && mode !== 'two') mode = 'easy';
+let puck, you, foe, goals, wait, scorer, sparks, seen, stuck, pinned, aim;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const mallet = y => ({ x: W / 2, y, tx: W / 2, ty: y, vx: 0, vy: 0, id: null });
+function face(to) { puck = { x: W / 2 + (Math.random() - 0.5) * 160, y: H / 2 + to * 70, vx: (Math.random() - 0.5) * 160, vy: 0 }; wait = 0.7; stuck = pinned = 0; aim = 0; }
+
+function steer(m, dt, limit, top) { // moves a mallet towards its target, inside its own half
+  const lo = top ? MALLET : H / 2 + MALLET, hi = top ? H / 2 - MALLET : H - MALLET;
+  const tx = clamp(m.tx, MALLET, W - MALLET), ty = clamp(m.ty, lo, hi), dx = tx - m.x, dy = ty - m.y, d = Math.hypot(dx, dy), k = d ? Math.min(1, limit * dt / d) : 0;
+  m.vx = dx * k / dt; m.vy = dy * k / dt; m.x += dx * k; m.y += dy * k;
+}
+function hit(m) {
+  const dx = puck.x - m.x, dy = puck.y - m.y, d = Math.hypot(dx, dy) || 1, gap = PUCK + MALLET - d; if (gap <= 0) return;
+  const nx = dx / d, ny = dy / d; puck.x += nx * gap; puck.y += ny * gap;
+  const into = (puck.vx - m.vx) * nx + (puck.vy - m.vy) * ny;
+  if (into < 0) { if (m === foe) aim = (Math.random() - 0.5) * 44; puck.vx -= 1.85 * into * nx; puck.vy -= 1.85 * into * ny; Arcade.beep(260, 40, { vol: Math.min(0.06, 0.02 - into / 40000) }); spark(m.x + nx * MALLET, m.y + ny * MALLET); }
+}
+const spark = (x, y) => { for (let i = 0; i < 5; i++) { const a = Math.random() * 7; sparks.push({ x, y, vx: Math.cos(a) * 130, vy: Math.sin(a) * 130, left: 0.25 }); } };
+function think(dt) {
+  const s = SKILL[mode]; seen.push({ x: puck.x, y: puck.y, vx: puck.vx, vy: puck.vy, age: 0 }); for (const p of seen) p.age += dt;
+  while (seen.length > 1 && seen[1].age >= s.lag) seen.shift();
+  const p = seen[0], still = Math.hypot(puck.vx, puck.vy) < 60;
+  pinned = still ? pinned + dt : pinned > 0.9 ? pinned + dt : 0; if (pinned > 1.6) pinned = 0; // back off for a moment if the puck is trapped
+  if (pinned > 0.9) { foe.tx = W / 2; foe.ty = H * 0.13; return; }
+  if (p.y < H / 2 + 20 && p.y > foe.y - 10 && Math.hypot(p.vx, p.vy) < 700) { foe.tx = p.x + aim; foe.ty = p.y; } // go and strike it, a little to one side to angle the shot
+  else if (p.y <= foe.y - 10) { foe.tx = p.x + (p.x > W / 2 ? -70 : 70); foe.ty = p.y - 60; } // get back behind it
+  else { foe.tx = W / 2 + (p.x - W / 2) * 0.55; foe.ty = H * 0.13; } // guard the goal
+}
+function goal(by) {
+  goals[by]++; game.ui.stat('score', goals[0]); game.ui.stat('foe', goals[1]); scorer = by; Arcade.beep(by === 0 || mode === 'two' ? 520 : 300, 350, { to: by === 0 || mode === 'two' ? 1040 : 150, type: 'triangle', vol: 0.09 });
+  if (goals[by] === WIN) {
+    if (mode !== 'two' && by === 0) Arcade.best('hockey', (Arcade.best('hockey') || 0) + 1);
+    game.over(mode === 'two' ? `${by ? 'Red' : 'Blue'} wins!` : by ? 'The computer wins' : 'You win!', `${goals[by]} to ${goals[1 - by]}.`);
+  } else face(by ? 1 : -1);
+}
+const game = Arcade.canvasGame({
+  id: 'hockey-goals', title: 'Air Hockey', width: W, height: H, stats: { score: 'You', foe: 'Computer' },
+  intro: 'Knock the puck into the goal at the far end. First to seven wins.',
+  hint: 'Move the mouse to play, or use the arrow keys. P to pause.', touchHint: 'Slide your finger on your half of the table.',
+  keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyW', 'KeyA', 'KeyS', 'KeyD'],
+  reset() { you = mallet(H - 110); foe = mallet(110); goals = [0, 0]; sparks = []; seen = []; scorer = -1; face(Math.random() < 0.5 ? 1 : -1); game.ui.stat('score', 0); game.ui.stat('foe', 0); },
+  pointer(type, x, y, e) {
+    // With two players each finger drives the mallet on its own side. A mouse always drives the blue one.
+    const m = mode === 'two' && e.pointerType !== 'mouse' ? (type === 'pointerdown' ? (y < H / 2 ? foe : you) : [you, foe].find(k => k.id === e.pointerId)) : you;
+    if (!m) return;
+    if (type === 'pointerdown') m.id = e.pointerId;
+    if (type === 'pointerup') { m.id = null; return; }
+    m.tx = x; m.ty = y - (e.pointerType === 'touch' ? (m === you ? 30 : -30) : 0); // stay visible past the fingertip
+  },
+  update(dt) {
+    const keys = (m, l, r, u, d) => { const h = c => game.held.has(c) ? 1 : 0, x = h(r) - h(l), y = h(d) - h(u); if (x || y) { m.tx = m.x + x * 60; m.ty = m.y + y * 60; } };
+    keys(you, 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'); if (mode === 'two') keys(foe, 'KeyA', 'KeyD', 'KeyW', 'KeyS'); else keys(you, 'KeyA', 'KeyD', 'KeyW', 'KeyS');
+    if (mode !== 'two') think(dt);
+    if (wait > 0) wait -= dt;
+    for (const s of sparks) { s.left -= dt; s.x += s.vx * dt; s.y += s.vy * dt; } sparks = sparks.filter(s => s.left > 0);
+    const n = Math.max(4, Math.ceil(dt * 480)), t = dt / n; // small steps, so a fast puck can't pass through a mallet
+    for (let i = 0; i < n; i++) {
+      steer(you, t, 2400, false); steer(foe, t, mode === 'two' ? 2400 : SKILL[mode].speed, true);
+      hit(you); hit(foe);
+      const v = Math.hypot(puck.vx, puck.vy), drag = Math.exp(-0.28 * t) * (v > 1350 ? 1350 / v : 1); puck.vx *= drag; puck.vy *= drag;
+      puck.x += puck.vx * t; puck.y += puck.vy * t;
+      if (puck.x < PUCK || puck.x > W - PUCK) { puck.x = clamp(puck.x, PUCK, W - PUCK); puck.vx *= -0.92; Arcade.beep(170, 25, { vol: 0.02 }); }
+      const mouth = Math.abs(puck.x - W / 2) < GOAL / 2 - PUCK * 0.5;
+      if (!mouth && (puck.y < PUCK || puck.y > H - PUCK)) { puck.y = clamp(puck.y, PUCK, H - PUCK); puck.vy *= -0.92; Arcade.beep(170, 25, { vol: 0.02 }); }
+      if (puck.y < -PUCK) return goal(0); if (puck.y > H + PUCK) return goal(1);
+    }
+    // Nudge a puck nobody can reach.
+    stuck = Math.hypot(puck.vx, puck.vy) < 14 && wait <= 0 ? stuck + dt : 0;
+    if (stuck > 3) { puck.vx = (W / 2 - puck.x) * 0.6 + 20; puck.vy = (H / 2 - puck.y) * 0.6 + (puck.y < H / 2 ? 90 : -90); stuck = 0; }
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#eaf6ff'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#9fd0ee'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(W / 2, H / 2, 70, 0, 7); ctx.stroke(); for (const y of [0, H]) { ctx.beginPath(); ctx.arc(W / 2, y, GOAL / 2 + 20, 0, 7); ctx.stroke(); }
+    ctx.fillStyle = '#c9e5f7'; ctx.font = '700 90px Futura, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(goals[1], W / 2, H * 0.31); ctx.fillText(goals[0], W / 2, H * 0.69);
+    ctx.fillStyle = '#e2432e'; ctx.fillRect(W / 2 - GOAL / 2, 0, GOAL, 9); ctx.fillStyle = '#1769e0'; ctx.fillRect(W / 2 - GOAL / 2, H - 9, GOAL, 9);
+    for (const [m, a, b] of [[foe, '#e2432e', '#ab2614'], [you, '#1769e0', '#0d4597']]) {
+      ctx.fillStyle = b; ctx.beginPath(); ctx.arc(m.x, m.y, MALLET, 0, 7); ctx.fill(); ctx.fillStyle = a; ctx.beginPath(); ctx.arc(m.x, m.y - 3, MALLET - 5, 0, 7); ctx.fill();
+      ctx.fillStyle = b; ctx.beginPath(); ctx.arc(m.x, m.y - 3, 17, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffffb0'; ctx.beginPath(); ctx.arc(m.x, m.y - 6, 12, 0, 7); ctx.fill();
+    }
+    ctx.fillStyle = '#0b2f4a'; ctx.beginPath(); ctx.arc(puck.x, puck.y, PUCK, 0, 7); ctx.fill(); ctx.strokeStyle = '#ffcf33'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(puck.x, puck.y, PUCK - 8, 0, 7); ctx.stroke();
+    ctx.fillStyle = '#ffb400'; for (const s of sparks) ctx.fillRect(s.x - 3, s.y - 3, 6, 6);
+  },
+});
+const picker = document.createElement('select'); picker.setAttribute('aria-label', 'Opponent');
+picker.innerHTML = '<option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="two">2 players</option>'; picker.value = mode; game.ui.$('.tools').prepend(picker);
+function names() { const [a, b] = document.querySelectorAll('.stats dt'); a.textContent = mode === 'two' ? 'Blue' : 'You'; b.textContent = mode === 'two' ? 'Red' : 'Computer'; }
+picker.onchange = () => { mode = picker.value; Arcade.store.set('hockey.mode', mode); names(); picker.blur(); game.start(); }; names();
+</script>
+</body>
+</html>

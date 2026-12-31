@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#b3262e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Road Race</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #b3262e; --ink: #fff; --field: #2a0d10; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+const { W, H, any, SEG } = Road, CAR = { max: 12000, gas: 4200, brake: 9000, coast: 2200, turn: 2, rough: 9500 }, COLORS = ['#2f80ed', '#ffb01f', '#22b573', '#a35bff', '#f4f4f8', '#ff7fbf'], GAP = 900; // GAP: road pieces between checkpoints
+const SCENES = [['country', [['tree'], ['bush'], ['tree', { c: '#3fa35a' }], ['house', () => ({ r: any(['#b5482f', '#3b6fb0']) }), 2.6]]], ['desert', [['cactus'], ['rock'], ['cactus'], ['bush', { c: '#b79a4d' }]]], ['dusk', [['pine', { c: '#3b3f6e' }], ['pine', { c: '#474c80' }], ['rock']]], ['town', [['tower', () => ({ h: 10 + Math.random() * 14, c: any(['#7d8fb3', '#b38f7d', '#8fb39d']) }), 2.4], ['lamp'], ['tree']]]];
+let road, me, cars, left, score, stage, next, note, bump, passed;
+function extend() { // the next stretch, up to one checkpoint further on
+  const from = road.segs.length; road.wander(GAP, 3 + Math.min(4, stage * 0.5), 1); road.dress(from, road.segs.length, SCENES[stage % SCENES.length][1]);
+  for (let i = from + 30; i < road.segs.length; i += Math.max(9, 24 - stage * 2)) cars.push({ z: i * SEG, x: any([-0.66, 0, 0.66]), v: 3500 + Math.random() * 3500, kind: any(['car', 'car', 'car', 'van', 'lorry']), c: any(COLORS) });
+}
+const game = Arcade.canvasGame({
+  id: 'car', title: 'Road Race', width: W, height: H, home: '../index.html#drive', stats: { time: 'Time', score: 'Score', best: 'Best' }, intro: 'Reach each checkpoint before the clock runs out. The car speeds up by itself.',
+  hint: '← → to steer, ↓ to brake. P to pause.', touchHint: 'Hold the arrows to steer. The car speeds up by itself.', keys: Road.KEYS, pad: [...Road.PAD.steer, Road.PAD.brake],
+  reset() {
+    stage = 0; cars = []; road = Road.create({ ...Road.THEMES.country }); road.stretch(40); extend(); stage = 1; next = (GAP + 40) * SEG; road.put(next, 0, 'arch', { text: 'CHECKPOINT' }); extend();
+    me = { z: 1200, x: 0, v: 0, steer: 0 }; left = 32; score = 0; note = { text: 'Go!', left: 1.4 }; bump = 0; passed = 0; game.ui.stat('best', Arcade.best('car') || 0); game.ui.stat('score', 0);
+  },
+  update(dt) {
+    const c = Road.input(game.held); road.drive(me, dt, { ...c, gas: true }, CAR); left -= dt; note.left -= dt; if (bump > 0) bump -= dt;
+    for (const o of cars) {
+      o.z += Math.min(o.v, 7000) * dt; if (!o.passed && o.z <= me.z) { o.passed = true; passed++; score += 25; }
+      if (bump <= 0 && road.touching(me, o, o.kind === 'car' ? 370 : 430, 330) && me.v > o.v) { me.v = o.v * 0.45; me.z = o.z - 340; bump = 0.7; Arcade.beep(150, 260, { to: 60, type: 'sawtooth', vol: 0.06 }); note = { text: 'Bump!', left: 0.8 }; }
+    }
+    cars = cars.filter(o => o.z > me.z - 3000); score += me.v * dt / 400;
+    if (me.z >= next) {
+      left = Math.min(60, left + Math.max(15.5, 21 - stage * 0.6)); score += 500; note = { text: `Checkpoint ${stage}! More time`, left: 2 }; Arcade.beep(520, 350, { to: 1040, type: 'triangle', vol: 0.09 });
+      const [name] = SCENES[stage % SCENES.length]; Object.assign(theme(), Road.THEMES[name]); stage++; next = road.length; road.put(next - SEG, 0, 'arch', { text: 'CHECKPOINT' }); extend(); next -= SEG;
+    }
+    game.ui.stat('time', Math.max(0, Math.ceil(left))); game.ui.stat('score', Math.floor(score));
+    if (left <= 0) { const s = Math.floor(score), top = Arcade.best('car', s); game.ui.stat('best', top); game.over('Out of time', `${stage - 1} checkpoint${stage === 2 ? '' : 's'}, ${passed} cars passed, ${s} points${s === top ? ', your best yet' : ''}.`); }
+  },
+  draw(ctx) { road.draw(ctx, me, cars, { kind: 'car', c: '#e8433f', lean: me.steer * 0.05, brake: Road.input(game.held).brake, up: bump > 0 ? Math.abs(Math.sin(bump * 25)) * 0.3 : 0 }); Road.dial(ctx, me.v / 55); if (game.state === 'playing') Road.banner(ctx, note); },
+});
+const theme = () => road.theme;
+</script>
+</body>
+</html>

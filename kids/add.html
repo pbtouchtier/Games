@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e2407c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Add Up</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #e2407c; --ink: #fff; --field: #fff; --field-ink: #3d0a1f; --pop: #ffd23f; }
+.sum { display: flex; align-items: center; gap: .5em; font-size: min(9cqh, 8.5cqw); } .sum div { display: grid; grid-template-columns: repeat(var(--c), 1.35em); justify-items: center; gap: .08em; background: #fff; border-radius: .4em; padding: .25em; line-height: 1.15; } .sum b { font-size: 1.6em; }
+.line { font-size: min(14cqh, 14cqw); font-weight: 700; margin-top: .2em; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const THINGS = [...'🍎🐥🍓🍪🎈⭐🐞🍬']; let last;
+Kids.quiz({
+  title: 'Add Up', intro: 'Put the two groups together. How many are there?',
+  tools: '<select aria-label="Kind of sum"><option value="add5">Add to 5</option><option value="add10">Add to 10</option><option value="take">Take away</option></select>',
+  round() {
+    const kind = document.querySelector('select').value, top = kind === 'add5' ? 5 : 10; let a, b;
+    do { if (kind === 'take') { a = 2 + Math.floor(Math.random() * 8); b = 1 + Math.floor(Math.random() * (a - 1)); } else { const n = 2 + Math.floor(Math.random() * (top - 1)); a = 1 + Math.floor(Math.random() * (n - 1)); b = n - a; } } while (kind + a + ',' + b === last); last = kind + a + ',' + b;
+    const n = kind === 'take' ? a - b : a + b, t = Kids.any(THINGS), group = (k, gone = 0) => `<div style="--c:${Math.min(3, k)}">${Array.from({ length: k }, (_, i) => `<span${i >= k - gone ? ' style="opacity:.22"' : ''}>${t}</span>`).join('')}</div>`, near = Kids.mix(Array.from({ length: 10 }, (_, i) => i + 1).filter(v => v !== n && Math.abs(v - n) <= 3)).slice(0, 2), sign = kind === 'take' ? '−' : '+';
+    return { ask: `<div class="sum">${kind === 'take' ? group(a, b) : `${group(a)}<b>+</b>${group(b)}`}</div><div class="line">${a} ${sign} ${b} = <span class="ans">?</span></div>`, words: 'How many?', say: `${Kids.NAMES[a]} ${kind === 'take' ? 'take away' : 'and'} ${Kids.NAMES[b]}. How many?`, answer: n,
+      praise: `${Kids.NAMES[a]} ${kind === 'take' ? 'take away' : 'and'} ${Kids.NAMES[b]} makes ${Kids.NAMES[n]}!`, choices: [n, ...near].sort((x, y) => x - y).map(v => ({ html: v, value: v, label: Kids.NAMES[v] })), done(box) { box.querySelector('.ans').textContent = n; } };
+  },
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a2a5e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Nibble</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #3a2a5e; --ink: #fff; --field: #17102b; --field-ink: #fff; --pop: #ffcc33; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script>
+// A mouse eats every crumb while four cats give chase. Left half of the maze; the right half mirrors it.
+const HALF = ['##########', '#........#', '#o##.###.#', '#.........', '#.##.#.###', '#....#...#', '####.###.#', '####.#    ', '####.# ##-', '    .  #HH', '####.# ###', '####.#    ', '####.# ###', '#........#', '#.##.###.#', '#o.#......', '##.#.#.###', '#....#...#', '#.######.#', '#.........', '##########'];
+const MAZE = HALF.map(r => r + [...r.slice(0, 9)].reverse().join('')), T = 28, COLS = 19, ROWS = MAZE.length, W = COLS * T, H = ROWS * T;
+const DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] }, FOUR = [[0, -1], [-1, 0], [0, 1], [1, 0]];
+const wrap = x => (x + COLS) % COLS, tile = (x, y) => MAZE[y]?.[wrap(x)] ?? '#', open = (x, y, cat) => { const t = tile(x, y); return t !== '#' && (cat || (t !== '-' && t !== 'H')); };
+const GATE = [9, 7], homeward = {}; // steps from each tile back to the pen
+for (let edge = [[9, 9]], d = 0; edge.length; d++) { const next = []; for (const [x, y] of edge) { const k = wrap(x) + ',' + y; if (k in homeward) continue; homeward[k] = d; for (const [a, b] of FOUR) if (open(x + a, y + b, true)) next.push([wrap(x + a), y + b]); } edge = next; }
+const CATS = [{ c: '#ff8a3d', corner: [17, 0] }, { c: '#ff7bb0', corner: [1, 0] }, { c: '#7fd0ff', corner: [17, 20] }, { c: '#9be37b', corner: [1, 20] }];
+let mouse, cats, crumbs, left, score, lives, level, scare, chain, clock, ready, dying, cheese, cheeseIn, pops, paused = 0;
+
+const actor = (x, y, dir) => ({ x, y, dir, t: 0 }); // t: how far (0 to 1) it is towards the next tile
+const px = a => [(a.x + a.dir[0] * a.t + 0.5) * T, (a.y + a.dir[1] * a.t + 0.5) * T];
+function place() {
+  mouse = { ...actor(9, 15, [-1, 0]), want: [-1, 0], moving: false };
+  cats = CATS.map((c, i) => ({ ...actor(...(i ? [7 + i, 9] : GATE), [i % 2 ? 1 : -1, 0]), ...c, i, mode: i ? 'pen' : 'out', wait: [0, 1.5, 5, 9][i] / (1 + (level - 1) * 0.2) }));
+  scare = 0; clock = 0; ready = 1.6; dying = 0;
+}
+function fill() { crumbs = new Map(); MAZE.forEach((r, y) => [...r].forEach((c, x) => { if (c === '.' || c === 'o') crumbs.set(x + ',' + y, c); })); crumbs.delete('9,15'); left = crumbs.size; cheese = null; cheeseIn = left - 60; }
+const hud = () => { game.ui.stat('score', score); game.ui.stat('lives', lives); game.ui.stat('level', level); };
+const chasing = () => clock % 26 > 6; // cats wander off to their corners now and then
+function aim(c) {
+  if (!chasing()) return c.corner;
+  const [mx, my] = [mouse.x, mouse.y], [dx, dy] = mouse.dir;
+  if (c.i === 0) return [mx, my];
+  if (c.i === 1) return [mx + dx * 4, my + dy * 4];
+  if (c.i === 2) return [2 * (mx + dx * 2) - cats[0].x, 2 * (my + dy * 2) - cats[0].y];
+  return Math.hypot(c.x - mx, c.y - my) > 6 ? [mx, my] : c.corner;
+}
+function turnCat(c) {
+  if (c.mode === 'home' && c.y === 9 && Math.abs(c.x - 9) <= 1) { c.mode = 'pen'; c.wait = 1; }
+  if (c.mode === 'pen') { if (c.wait <= 0) c.mode = 'leave'; else { c.dir = open(c.x + c.dir[0], c.y, true) ? c.dir : [-c.dir[0] || 1, 0]; return; } }
+  if (c.mode === 'leave') { if (c.x === GATE[0] && c.y === GATE[1]) c.mode = 'out'; else { c.dir = c.x !== 9 ? [Math.sign(9 - c.x), 0] : [0, -1]; return; } }
+  let ways = FOUR.filter(([a, b]) => open(c.x + a, c.y + b, c.mode === 'home') && !(a === -c.dir[0] && b === -c.dir[1]));
+  if (!ways.length) ways = [[-c.dir[0], -c.dir[1]]];
+  if (c.mode === 'home') { ways = FOUR.filter(([a, b]) => open(c.x + a, c.y + b, true)); const cost = ([a, b]) => homeward[wrap(c.x + a) + ',' + (c.y + b)]; c.dir = ways.sort((p, q) => cost(p) - cost(q))[0]; return; }
+  if (c.scared) { c.dir = ways[Math.floor(Math.random() * ways.length)]; return; }
+  const [tx, ty] = aim(c), far = ([a, b]) => (c.x + a - tx) ** 2 + (c.y + b - ty) ** 2; c.dir = ways.sort((p, q) => far(p) - far(q))[0];
+}
+function go(a, dist, arrive) { for (a.t += dist; a.t >= 1;) { a.x = wrap(a.x + a.dir[0]); a.y += a.dir[1]; a.t--; if (arrive() === false) { a.t = 0; break; } } }
+function eat() {
+  const k = mouse.x + ',' + mouse.y, c = crumbs.get(k);
+  if (c) {
+    crumbs.delete(k); left--; score += c === 'o' ? 50 : 10; Arcade.beep(left % 2 ? 420 : 520, 30, { type: 'triangle', vol: 0.05 });
+    if (c === 'o') { scare = Math.max(2.5, 7.5 - level * 0.7); chain = 0; for (const t of cats) if (t.mode !== 'home') { t.scared = true; if (t.mode === 'out' && t.t === 0) t.dir = [-t.dir[0], -t.dir[1]]; } Arcade.beep(200, 300, { to: 700, vol: 0.03 }); }
+    if (left === cheeseIn) cheese = { left: 9 };
+  }
+  if (cheese && mouse.x === 9 && mouse.y === 11) { const v = 100 * Math.min(level, 10); score += v; pops.push({ x: 9.5 * T, y: 11.5 * T, text: v, left: 1 }); cheese = null; Arcade.beep(600, 200, { to: 1200, type: 'triangle', vol: 0.08 }); }
+  hud();
+}
+function steerMouse() {
+  const [a, b] = mouse.want; if (open(mouse.x + a, mouse.y + b)) mouse.dir = mouse.want;
+  mouse.moving = open(mouse.x + mouse.dir[0], mouse.y + mouse.dir[1]); return mouse.moving;
+}
+const game = Arcade.canvasGame({
+  id: 'nibble', title: 'Nibble', width: W, height: H, stats: { level: 'Level', lives: 'Lives', score: 'Score', best: 'Best' },
+  intro: 'Eat every crumb and stay away from the cats. The big ones are catnip: cats get dizzy, and you can chase them.',
+  hint: 'Arrow keys or WASD to run. P to pause.', touchHint: 'Swipe on the board to turn.', keys: Object.keys(DIR),
+  reset() { score = 0; lives = 3; level = 1; pops = []; fill(); place(); hud(); game.ui.stat('best', Arcade.best('nibble') || 0); },
+  press(code) { if (DIR[code]) steer(DIR[code]); },
+  update(dt) {
+    for (const p of pops) { p.left -= dt; p.y -= 20 * dt; } pops = pops.filter(p => p.left > 0);
+    if (dying > 0) { dying -= dt; if (dying <= 0) { if (--lives) { place(); hud(); } else { hud(); const top = Arcade.best('nibble', score); game.ui.stat('best', top); game.over('Caught!', `You scored ${score}${score === top ? ', your best yet' : ''}.`); } } return; }
+    if (paused > 0) { paused -= dt; return; }
+    if (ready > 0) { ready -= dt; return; }
+    clock += dt; if (cheese && (cheese.left -= dt) <= 0) cheese = null;
+    if (scare > 0 && (scare -= dt) <= 0) for (const c of cats) c.scared = false;
+    const speed = Math.min(6.4 + level * 0.35, 9);
+    if (!mouse.moving) steerMouse();
+    if (mouse.moving) go(mouse, speed * dt, () => { eat(); return steerMouse(); });
+    if (!left) { level++; fill(); place(); hud(); Arcade.beep(520, 500, { to: 1040, type: 'triangle', vol: 0.09 }); return; }
+    for (const c of cats) {
+      if (c.wait > 0) c.wait -= dt;
+      const tunnel = c.y === 9 && (c.x < 4 || c.x > 14), v = c.mode === 'home' ? 16 : c.mode !== 'out' ? 3.5 : c.scared ? speed * 0.55 : tunnel ? speed * 0.55 : speed * Math.min(0.84 + level * 0.025, 1.02);
+      if (!c.begun) { c.begun = true; turnCat(c); }
+      go(c, v * dt, () => turnCat(c));
+      const [ax, ay] = px(c), [bx, by] = px(mouse);
+      if (c.mode === 'home' || Math.hypot(ax - bx, ay - by) > T * 0.62) continue;
+      if (c.scared) { c.scared = false; c.mode = 'home'; const v2 = 200 * 2 ** chain++; score += v2; pops.push({ x: ax, y: ay, text: v2, left: 1 }); paused = 0.3; hud(); Arcade.beep(300, 200, { to: 900, vol: 0.04 }); }
+      else { dying = 1.1; Arcade.beep(500, 700, { to: 80, vol: 0.05 }); return; }
+    }
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#17102b'; ctx.fillRect(0, 0, W, H);
+    ctx.lineCap = 'round'; for (const [w, c] of [[T * 0.72, '#7b5cc4'], [T * 0.46, '#4d3590']]) { // walls: rounded lines joining neighbouring wall tiles
+      ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath();
+      for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) if (MAZE[y][x] === '#') { const a = (x + 0.5) * T, b = (y + 0.5) * T; ctx.moveTo(a, b); ctx.lineTo(a + 0.01, b); if (MAZE[y][x + 1] === '#') { ctx.moveTo(a, b); ctx.lineTo(a + T, b); } if (MAZE[y + 1]?.[x] === '#') { ctx.moveTo(a, b); ctx.lineTo(a, b + T); } }
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#ffcc33'; ctx.fillRect(9 * T, 8.42 * T, T, T * 0.16);
+    const now = performance.now() / 1000;
+    for (const [k, c] of crumbs) { const [x, y] = k.split(',').map(Number); ctx.fillStyle = c === 'o' ? '#8fe08a' : '#ffe6b0'; ctx.beginPath(); ctx.arc((x + 0.5) * T, (y + 0.5) * T, c === 'o' ? 8 + Math.sin(now * 5) * 1.5 : 3, 0, 7); ctx.fill(); }
+    if (cheese) { const x = 9.5 * T, y = 11.5 * T; ctx.fillStyle = '#ffcc33'; ctx.beginPath(); ctx.moveTo(x - 12, y + 8); ctx.lineTo(x + 12, y + 8); ctx.lineTo(x + 12, y - 3); ctx.lineTo(x - 12, y + 1); ctx.fill(); ctx.fillStyle = '#c98a00'; for (const [a, b, r] of [[-4, 4, 2], [5, 2, 2.5]]) { ctx.beginPath(); ctx.arc(x + a, y + b, r, 0, 7); ctx.fill(); } }
+    for (const c of cats) {
+      const [x, y] = px(c), dizzy = c.scared && !(scare < 2 && Math.floor(now * 6) % 2); ctx.save(); ctx.translate(x, y);
+      if (c.mode !== 'home') {
+        ctx.fillStyle = dizzy ? '#5470d8' : c.c; ctx.beginPath(); ctx.moveTo(-12, -4); ctx.lineTo(-11, -15); ctx.lineTo(-3, -10); ctx.lineTo(3, -10); ctx.lineTo(11, -15); ctx.lineTo(12, -4); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.arc(0, 0, 12.5, 0, 7); ctx.fill();
+        ctx.strokeStyle = '#17102b'; ctx.lineWidth = 1.3; ctx.beginPath(); for (const s of [-1, 1]) for (const d of [2, 5]) { ctx.moveTo(s * 5, d); ctx.lineTo(s * 14, d + (d - 3)); } ctx.stroke();
+      }
+      if (dizzy && c.mode !== 'home') { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); for (const s of [-5, 5]) { ctx.moveTo(s - 3, -5); ctx.lineTo(s + 3, 1); ctx.moveTo(s + 3, -5); ctx.lineTo(s - 3, 1); } ctx.stroke(); }
+      else for (const s of [-5, 5]) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(s, -2, 4, 0, 7); ctx.fill(); ctx.fillStyle = '#17102b'; ctx.beginPath(); ctx.arc(s + c.dir[0] * 1.8, -2 + c.dir[1] * 1.8, 2, 0, 7); ctx.fill(); }
+      ctx.restore();
+    }
+    const [x, y] = px(mouse), s = dying > 0 ? Math.max(0, dying / 1.1) : 1; ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (dying > 0) ctx.rotate((1 - s) * 8); else { ctx.scale(mouse.dir[0] < 0 ? -1 : 1, 1); if (mouse.dir[1]) ctx.rotate(mouse.dir[1] * Math.PI / 2); }
+    ctx.strokeStyle = '#ff9db5'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-10, 3); ctx.quadraticCurveTo(-18, 7 + Math.sin(now * 14) * 3, -21, 0); ctx.stroke();
+    ctx.fillStyle = '#e9e4f2'; ctx.beginPath(); ctx.ellipse(-1, 1, 12, 9.500, 0, 0, 7); ctx.fill(); ctx.beginPath(); ctx.moveTo(4, -7); ctx.lineTo(15, 2); ctx.lineTo(5, 9); ctx.fill();
+    ctx.fillStyle = '#ff9db5'; ctx.beginPath(); ctx.arc(0, -8, 5, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(14.500, 2, 2.200, 0, 7); ctx.fill(); ctx.fillStyle = '#17102b'; ctx.beginPath(); ctx.arc(7, -1, 1.900, 0, 7); ctx.fill(); ctx.restore();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#fff'; ctx.font = '700 15px Futura, sans-serif'; for (const p of pops) ctx.fillText(p.text, p.x, p.y);
+    if (ready > 0 && game.state === 'playing') { ctx.font = '700 24px Futura, sans-serif'; ctx.fillStyle = '#ffcc33'; ctx.fillText('Ready?', W / 2, 11.5 * T); }
+  },
+});
+function steer(d) {
+  mouse.want = d;
+  // Turning straight back works at once, even between tiles.
+  if (mouse.moving && d[0] === -mouse.dir[0] && d[1] === -mouse.dir[1] && mouse.t > 0) { mouse.x = wrap(mouse.x + mouse.dir[0]); mouse.y += mouse.dir[1]; mouse.t = 1 - mouse.t; mouse.dir = d; }
+}
+Arcade.swipe(game.ui.board, code => { if (game.state === 'playing') steer(DIR[code]); }, { repeat: true, distance: 20 });
+</script>
+</body>
+</html>

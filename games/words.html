@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#bcd63a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Five Letters</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #bcd63a; --ink: #1f2600; --field: #1f2600; --field-ink: #fff; --pop: #1f2600; --pop-ink: #fff; }
 .board { width: min(100cqw, 100cqh * var(--ratio), 380px); container-type: inline-size; }
@@ -20,13 +27,14 @@
 .keys button.close { border-radius: 14px !important; box-shadow: inset 0 0 0 2px #1f2600; }
 .keys button.wide { flex: 1.6; max-width: 80px; font-size: 14px; text-transform: none; }
 .hint { font-size: 16px; } .hint.result { font-size: 18px; font-weight: 700; }
+@media (pointer: coarse) and (max-height: 480px) { .stage { margin-right: 60%; } .keys { position: fixed; width: 56%; right: max(12px, env(safe-area-inset-right)); top: 50%; transform: translateY(-42%); } }
 @media (prefers-reduced-motion: reduce) { .grid div { animation: none !important; } }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
-<script src="../shared/daily.js"></script>
-<script src="../shared/words.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/daily.js?v=3"></script>
+<script src="../shared/words.js?v=3"></script>
 <script>
 let mode = 'daily', answer, guesses, typed, done;
 const ui = Arcade.shell({

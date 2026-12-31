@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff7a2f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Motorbike</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #ff7a2f; --ink: #2a0f00; --field: #221a33; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+const { W, H, any, SEG } = Road, BIKE = { max: 15000, gas: 3600, brake: 10000, coast: 2500, turn: 2.6, quick: 10, pull: 0.2, rough: 14000 }, COLORS = ['#2f80ed', '#ffb01f', '#22b573', '#a35bff', '#f4f4f8', '#e8433f'], LANES = [-0.75, -0.25, 0.25, 0.75];
+let road, me, cars, score, note, chain, made, fall;
+function extend() {
+  const from = road.segs.length; road.wander(300, 4, 0.8); road.dress(from, road.segs.length, [['pine', { c: '#4a4f86' }], ['pine', { c: '#3b3f6e' }], ['lamp', {}, 1.3], ['tower', () => ({ h: 8 + Math.random() * 12, c: any(['#6a5a94', '#7d5a86']) }), 2.8]]);
+  const far = from / 300, gap = Math.max(14, 34 - far * 1.8);
+  for (let i = Math.max(45, from); i < road.segs.length; i += gap) { const x = any(LANES); cars.push({ z: i * SEG, x, v: 4200 + Math.random() * 2600, kind: any(['car', 'car', 'van', 'lorry', 'bus']), c: any(COLORS), sway: Math.random() < far * 0.06 ? any([-1, 1]) : 0, home: x }); }
+}
+const game = Arcade.canvasGame({
+  id: 'motorbike', title: 'Motorbike', width: W, height: H, home: '../index.html#drive', stats: { near: 'Close calls', score: 'Score', best: 'Best' }, intro: 'Weave through the traffic. Squeezing past close scores more, but one crash ends the ride.',
+  hint: '← → to lean, ↓ to brake. P to pause.', touchHint: 'Hold the arrows to lean. The bike speeds up by itself.', keys: Road.KEYS, pad: [...Road.PAD.steer, Road.PAD.brake],
+  reset() { road = Road.create({ ...Road.THEMES.dusk, lanes: [-0.5, 0, 0.5] }); cars = []; road.stretch(30); extend(); me = { z: 1200, x: 0.25, v: 3000, steer: 0 }; score = 0; chain = 0; made = 0; fall = 0; note = { text: 'Go!', left: 1.2 }; game.ui.stat('best', Arcade.best('motorbike') || 0); game.ui.stat('score', 0); game.ui.stat('near', 0); },
+  update(dt) {
+    note.left -= dt;
+    if (fall > 0) { fall -= dt; me.v *= Math.exp(-3 * dt); me.z += me.v * dt; if (fall <= 0) { const s = Math.floor(score), top = Arcade.best('motorbike', s); game.ui.stat('best', top); game.over('Crash!', `${s} points and ${made} close call${made === 1 ? '' : 's'}${s === top ? ', your best yet' : ''}.`); } return; }
+    road.drive(me, dt, { ...Road.input(game.held), gas: true }, { ...BIKE, max: Math.min(BIKE.max, 10500 + me.z / 130) }); if (road.length - me.z < 170 * SEG) extend(); score += me.v * dt / 300;
+    for (const o of cars) {
+      o.z += o.v * dt; const now = !o.passed && o.z <= me.z; if (now) o.passed = true; if (o.sway && o.z - me.z < 9000) o.x = o.home + Math.sin(o.z / 2600) * 0.22 * o.sway;
+      const wide = o.kind === 'car' ? 250 : o.kind === 'van' ? 270 : 330, gap = Math.abs(o.x - me.x) * 1000;
+      if (road.touching(me, o, wide, 260) && me.v > o.v) { fall = 1.1; Arcade.beep(300, 700, { to: 50, type: 'sawtooth', vol: 0.07 }); note = { text: 'Crash!', left: 1 }; return; }
+      if (now && gap < wide + 190 && me.v > 7000) { chain++; made++; const v = 50 * Math.min(chain, 10); score += v; note = { text: `Close! +${v}`, left: 0.9 }; game.ui.stat('near', made); Arcade.beep(500 + chain * 50, 90, { to: 900 + chain * 50, vol: 0.04 }); }
+      else if (now && me.v > 7000) chain = Math.max(0, chain - 1);
+    }
+    cars = cars.filter(o => o.z > me.z - 2500); game.ui.stat('score', Math.floor(score));
+  },
+  draw(ctx) { road.draw(ctx, me, cars, { kind: 'bike', c: '#ff7a2f', lean: fall > 0 ? 1.4 * (1 - fall / 1.1) : me.steer * 0.38, brake: Road.input(game.held).brake }); Road.dial(ctx, me.v / 65); if (game.state === 'playing') Road.banner(ctx, note); },
+});
+</script>
+</body>
+</html>

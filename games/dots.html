@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4efe4">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Dots and Boxes</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #f4efe4; --ink: #1c2541; --field: #fffdf7; --field-ink: #1c2541; --pop: #ffb400; }
+.board { touch-action: manipulation; background: var(--field); border-radius: 14px; }
+.board svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.edge { stroke: #d9d0bd; stroke-width: 3; stroke-linecap: round; }
+.edge.p1 { stroke: #1769e0; stroke-width: 9; } .edge.p2 { stroke: #e2432e; stroke-width: 9; } .edge.fresh { stroke-width: 13; }
+.hit { stroke: transparent; stroke-width: 34; cursor: pointer; outline: none; }
+.hit:focus-visible { stroke: #ffb40099; stroke-width: 18; }
+@media (hover: hover) { .hit:hover { stroke: #1c254126; stroke-width: 14; } }
+.box { animation: fill .2s; } .box.p1 { fill: #bcd6ff; } .box.p2 { fill: #ffc9bf; }
+.mark { font: 700 34px Futura, "Century Gothic", sans-serif; text-anchor: middle; } .mark.p1 { fill: #1253b3; } .mark.p2 { fill: #ab2614; }
+.dot { fill: #1c2541; pointer-events: none; }
+.hint { font-size: 17px; } .hint.result { font-size: 20px; font-weight: 700; }
+@keyframes fill { from { opacity: 0; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script>
+const SIZES = [3, 4, 5, 6], STEP = 100, PAD = 40;
+let size = Arcade.store.get('dots.size', 4), mode = Arcade.store.get('dots.mode', 'medium');
+if (!SIZES.includes(size)) size = 4; if (!['easy', 'medium', 'hard', 'two'].includes(mode)) mode = 'medium';
+const ui = Arcade.shell({
+  title: 'Dots and Boxes', ratio: 1, stats: { one: 'Blue', two: 'Red' }, hint: '',
+  tools: `<select aria-label="Opponent"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="two">2 players</option></select>
+    <select aria-label="Board size" data-act="size">${SIZES.map(n => `<option value="${n}">${n} × ${n}</option>`).join('')}</select>`,
+});
+const [picker, sizer] = document.querySelectorAll('select'); picker.value = mode; sizer.value = size;
+const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ui.board.prepend(svg);
+let edges, boxes, touching, drawn, owned, turn, starter = 1, over, thinking = 0;
+
+function layout(n) { // edges: [x1, y1, x2, y2] in dots; boxes: their four edges
+  edges = []; boxes = []; const id = {};
+  for (let y = 0; y <= n; y++) for (let x = 0; x <= n; x++) {
+    if (x < n) { id[`h${x},${y}`] = edges.length; edges.push([x, y, x + 1, y]); }
+    if (y < n) { id[`v${x},${y}`] = edges.length; edges.push([x, y, x, y + 1]); }
+  }
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) boxes.push([id[`h${x},${y}`], id[`h${x},${y + 1}`], id[`v${x},${y}`], id[`v${x + 1},${y}`]]);
+  touching = edges.map((_, e) => boxes.flatMap((b, i) => b.includes(e) ? [i] : []));
+}
+const sides = (d, b) => boxes[b].reduce((s, e) => s + (d[e] ? 1 : 0), 0);
+const closes = (d, e) => touching[e].filter(b => sides(d, b) === 3).length;
+const safe = (d, e) => touching[e].every(b => sides(d, b) < 2);
+// How many boxes the other side could take in a row after edge e is drawn.
+function gift(d, e) {
+  const n = d.slice(); n[e] = 1; let got = 0;
+  for (let more = true; more;) { more = false; for (let k = 0; k < n.length; k++) if (!n[k] && closes(n, k)) { got += closes(n, k); n[k] = 1; more = true; } }
+  return got;
+}
+// Plays the last few lines perfectly: best lead the side to move can still gain.
+function solve(d) {
+  const open = d.flatMap((v, e) => v ? [] : [e]), memo = new Map(), n = d.slice();
+  const best = mask => {
+    if (!mask) return 0;
+    if (memo.has(mask)) return memo.get(mask);
+    let top = -99;
+    for (let k = 0; k < open.length; k++) if (mask & (1 << k)) {
+      const got = closes(n, open[k]); n[open[k]] = 1;
+      const rest = best(mask & ~(1 << k)); n[open[k]] = 0;
+      top = Math.max(top, got ? got + rest : -rest);
+    }
+    memo.set(mask, top); return top;
+  };
+  let top = -99, pick = open[0]; const all = (1 << open.length) - 1;
+  open.forEach((e, k) => { const got = closes(n, e); n[e] = 1; const rest = best(all & ~(1 << k)); n[e] = 0; const v = got ? got + rest : -rest; if (v > top) { top = v; pick = e; } });
+  return pick;
+}
+function choose(d, level) {
+  const any = l => l[Math.floor(Math.random() * l.length)], open = d.flatMap((v, e) => v ? [] : [e]);
+  if (level === 'hard' && open.length <= 14) return solve(d);
+  const take = open.filter(e => closes(d, e));
+  if (take.length && (level !== 'easy' || Math.random() < 0.8)) return any(take);
+  const ok = open.filter(e => safe(d, e));
+  if (ok.length && (level !== 'easy' || Math.random() < 0.6)) return any(ok);
+  if (level === 'easy') return any(open);
+  const cost = open.map(e => gift(d, e)), low = Math.min(...cost); return any(open.filter((_, k) => cost[k] === low));
+}
+
+const X = v => PAD + v * STEP, name = p => p === 1 ? 'Blue' : 'Red';
+function status(text, result) { ui.hint.textContent = text; ui.hint.classList.toggle('result', !!result); }
+function prompt(again) {
+  status(mode === 'two' ? `${name(turn)}${again ? ' goes again.' : ' to draw a line.'}` : turn === 2 ? 'The computer is thinking…' : again ? 'You closed a box, so go again.' : 'Your turn. Tap between two dots.');
+}
+function build() {
+  const w = size * STEP + PAD * 2, part = (cls, e) => { const [a, b, c, d] = edges[e]; return `<line class="${cls}" data-e="${e}" x1="${X(a)}" y1="${X(b)}" x2="${X(c)}" y2="${X(d)}"`; };
+  svg.setAttribute('viewBox', `0 0 ${w} ${w}`); let dots = '';
+  for (let y = 0; y <= size; y++) for (let x = 0; x <= size; x++) dots += `<circle class="dot" cx="${X(x)}" cy="${X(y)}" r="9"/>`;
+  svg.innerHTML = `<g id="fills"></g>${edges.map((_, e) => part('edge', e) + '/>').join('')}${dots}${edges.map((v, e) => part('hit', e) + ` tabindex="0" role="button" aria-label="${v[1] === v[3] ? 'Across' : 'Down'} from row ${v[1] + 1}, dot ${v[0] + 1}"/>`).join('')}`;
+}
+function draw(e) {
+  if (over || drawn[e]) return;
+  drawn[e] = turn; svg.querySelector('.fresh')?.classList.remove('fresh');
+  svg.querySelector(`.edge[data-e="${e}"]`).classList.add('p' + turn, 'fresh'); svg.querySelector(`.hit[data-e="${e}"]`).remove();
+  const won = touching[e].filter(b => sides(drawn, b) === 4);
+  for (const b of won) {
+    owned[b] = turn; const x = X(b % size), y = X(Math.floor(b / size));
+    svg.querySelector('#fills').insertAdjacentHTML('beforeend', `<rect class="box p${turn}" x="${x}" y="${y}" width="${STEP}" height="${STEP}"/><text class="mark p${turn}" x="${x + 50}" y="${y + 62}">${turn === 1 ? 'B' : 'R'}</text>`);
+  }
+  Arcade.beep(won.length ? 560 : 300, won.length ? 140 : 50, { type: 'triangle', vol: 0.07, to: won.length ? 840 : 300 });
+  const got = p => owned.filter(v => v === p).length; ui.stat('one', got(1)); ui.stat('two', got(2));
+  if (!won.length) turn = 3 - turn;
+  if (got(1) + got(2) === boxes.length) {
+    over = true; const a = got(1), b = got(2);
+    if (mode !== 'two' && a > b) Arcade.best('dots', (Arcade.best('dots') || 0) + 1);
+    status(a === b ? `${a} each. It’s a draw.` : mode === 'two' ? `${a > b ? 'Blue' : 'Red'} wins, ${Math.max(a, b)} to ${Math.min(a, b)}!` : a > b ? `You win, ${a} to ${b}!` : `The computer wins, ${b} to ${a}.`, true);
+    return;
+  }
+  prompt(won.length); if (mode !== 'two' && turn === 2) reply();
+}
+function reply() { thinking = setTimeout(() => { const e = choose(drawn.slice(), mode); thinking = 0; draw(e); }, 380); }
+svg.onclick = e => { const k = e.target.dataset?.e; if (k != null && !thinking && !over) draw(+k); };
+svg.onkeydown = e => { if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) { e.preventDefault(); svg.onclick(e); } };
+function newGame() {
+  clearTimeout(thinking); thinking = 0; layout(size); drawn = Array(edges.length).fill(0); owned = Array(boxes.length).fill(0); over = false; turn = starter; starter = 3 - starter;
+  build(); ui.stat('one', 0); ui.stat('two', 0); prompt(); if (mode !== 'two' && turn === 2) reply();
+}
+picker.onchange = () => { mode = picker.value; Arcade.store.set('dots.mode', mode); starter = 1; newGame(); };
+sizer.onchange = () => { size = +sizer.value; Arcade.store.set('dots.size', size); starter = 1; newGame(); };
+ui.newButton.onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

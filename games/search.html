@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffd9c2">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Word Search</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #ffd9c2; --ink: #3b1420; --field: #fffaf6; --field-ink: #3b1420; --pop: #e8476a; --pop-ink: #fff; }
+.stage { display: flex; flex-direction: column; align-items: center; container-type: normal; gap: 12px; }
+.fit { flex: 1; min-height: 0; min-width: 0; align-self: stretch; container-type: size; display: grid; place-items: center; }
+.board { background: var(--field); border-radius: 14px; container-type: inline-size; cursor: pointer; }
+.board svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 14px; }
+.board text { font: 700 .56px Futura, "Century Gothic", sans-serif; text-anchor: middle; fill: #3b1420; }
+.found { stroke-linecap: round; stroke-width: .78; opacity: .5; } .drag { stroke: #3b1420; stroke-linecap: round; stroke-width: .78; opacity: .22; }
+.list { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 0; padding: 0; list-style: none; font-size: 17px; font-weight: 700; max-width: 760px; }
+.list .done { text-decoration: line-through; text-decoration-thickness: 2px; opacity: .55; }
+.hint.result { font-size: 19px; font-weight: 700; }
+@media (min-width: 900px) and (min-height: 480px) { .stage { flex-direction: row; } .list { flex-direction: column; flex-wrap: nowrap; font-size: 21px; width: 210px; gap: 8px; } }
+@media (pointer: coarse) and (max-height: 480px) { .stage { flex-direction: row; } .list { width: 34%; font-size: 14px; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script>
+const THEMES = {
+  Animals: 'TIGER ZEBRA MONKEY RABBIT DOLPHIN GIRAFFE PANDA EAGLE HORSE SNAKE OTTER CAMEL KOALA WHALE GOOSE ELEPHANT PENGUIN TURTLE',
+  Food: 'BREAD CHEESE PASTA MANGO NOODLE PANCAKE TOMATO CARROT PIZZA BANANA SPINACH WAFFLE PEANUT CURRY LEMON COOKIE POTATO ORANGE',
+  Space: 'PLANET ROCKET COMET SATURN GALAXY ORBIT METEOR VENUS JUPITER MOON STAR ECLIPSE NEBULA GRAVITY MARS SATELLITE',
+  Travel: 'TRAIN PLANE TICKET HOTEL BEACH CAMERA PASSPORT ISLAND SUITCASE BRIDGE HARBOUR DESERT MARKET MUSEUM TAXI FERRY',
+  Sports: 'CRICKET TENNIS HOCKEY FOOTBALL RUGBY BOXING ROWING CYCLING ARCHERY SKATING SURFING JUDO GOLF RUNNING SWIMMING',
+  Nature: 'RIVER FOREST MOUNTAIN FLOWER THUNDER RAINBOW MEADOW VALLEY OCEAN BREEZE SUNRISE PEBBLE WATERFALL CANYON LEAF',
+};
+// Words only run right and down on Easy; Medium adds diagonals; Hard adds backwards.
+const LEVELS = { easy: { n: 8, words: 6, dirs: [[1, 0], [0, 1]] }, medium: { n: 10, words: 8, dirs: [[1, 0], [0, 1], [1, 1], [1, -1]] },
+  hard: { n: 12, words: 11, dirs: [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]] } };
+const COLORS = ['#ff8fa8', '#ffc247', '#7fd6a1', '#86bdf7', '#c5a2f2', '#ff9f6b', '#6fd3d0', '#e3a0d8'];
+let level = Arcade.store.get('search.level', 'easy'); if (!LEVELS[level]) level = 'easy';
+const ui = Arcade.shell({
+  title: 'Word Search', ratio: 1, stats: { found: 'Found', time: 'Time', best: 'Best' }, hint: '',
+  tools: '<select aria-label="Level"><option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option></select>',
+});
+const picker = ui.$('select'); picker.value = level;
+const fit = document.createElement('div'), list = document.createElement('ul'); fit.className = 'fit'; list.className = 'list'; ui.board.before(fit); fit.append(ui.board); fit.after(list);
+const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); ui.board.prepend(svg);
+let n, letters, words, theme, from = null, to = null, anchor = null, seconds, over, lastTheme;
+const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, any = l => l[Math.floor(Math.random() * l.length)];
+
+function make() {
+  const L = LEVELS[level]; n = L.n;
+  do theme = any(Object.keys(THEMES)); while (theme === lastTheme); lastTheme = theme;
+  for (;;) {
+    letters = Array(n * n).fill(''); words = [];
+    const pool = THEMES[theme].split(' ').filter(w => w.length <= n).sort(() => Math.random() - 0.5).slice(0, L.words).sort((a, b) => b.length - a.length);
+    for (const w of pool) for (let t = 0; t < 200; t++) {
+      const [dx, dy] = any(L.dirs), x = Math.floor(Math.random() * n), y = Math.floor(Math.random() * n), ex = x + dx * (w.length - 1), ey = y + dy * (w.length - 1);
+      if (ex < 0 || ey < 0 || ex >= n || ey >= n) continue;
+      const at = [...w].map((_, k) => (y + dy * k) * n + x + dx * k);
+      if (at.some((i, k) => letters[i] && letters[i] !== w[k])) continue;
+      at.forEach((i, k) => { letters[i] = w[k]; }); words.push({ w, found: false }); break;
+    }
+    if (words.length === pool.length) break;
+  }
+  words.sort((a, b) => a.w < b.w ? -1 : 1);
+  letters = letters.map(c => c || 'ABCDEFGHIKLMNOPRSTUWY'[Math.floor(Math.random() * 21)]);
+}
+const mid = i => [i % n + 0.5, Math.floor(i / n) + 0.5];
+const bar = (cls, a, b, c = '') => { const [x, y] = mid(a), [X, Y] = mid(b); return `<line class="${cls}" x1="${x}" y1="${y}" x2="${X + 0.001}" y2="${Y}" ${c && `stroke="${c}"`}/>`; };
+function newGame() {
+  make(); over = false; seconds = 0; from = to = anchor = null;
+  svg.setAttribute('viewBox', `0 0 ${n} ${n}`); svg.setAttribute('aria-label', `Letter grid: ${Array.from({ length: n }, (_, r) => letters.slice(r * n, r * n + n).join('')).join(', ')}`);
+  svg.innerHTML = '<g id="marks"></g><g id="live"></g>' + letters.map((c, i) => { const [x, y] = mid(i); return `<text x="${x}" y="${y + 0.2}">${c}</text>`; }).join('');
+  ui.hint.classList.remove('result'); ui.hint.textContent = `${theme}: drag across a word, or tap its first and last letter.`; update();
+}
+function update() {
+  list.innerHTML = words.map(v => `<li class="${v.found ? 'done' : ''}">${v.w}</li>`).join('');
+  ui.stat('found', `${words.filter(v => v.found).length}/${words.length}`); ui.stat('time', clock(seconds)); const b = Arcade.best('search-' + level); ui.stat('best', b === null ? '–' : clock(b));
+}
+// Snaps the end of the drag to the nearest straight or diagonal line.
+function snap(a, x, y) {
+  const ax = a % n, ay = Math.floor(a / n), turn = Math.round(Math.atan2(y - ay - 0.5, x - ax - 0.5) / (Math.PI / 4)), dx = Math.round(Math.cos(turn * Math.PI / 4)), dy = Math.round(Math.sin(turn * Math.PI / 4));
+  let len = Math.round(Math.max(Math.abs(x - ax - 0.5), Math.abs(y - ay - 0.5)));
+  while (len && (ax + dx * len < 0 || ax + dx * len >= n || ay + dy * len < 0 || ay + dy * len >= n)) len--;
+  return a + len * (dx + dy * n);
+}
+function read(a, b) {
+  const dx = Math.sign(b % n - a % n), dy = Math.sign(Math.floor(b / n) - Math.floor(a / n)), len = Math.max(Math.abs(b % n - a % n), Math.abs(Math.floor(b / n) - Math.floor(a / n)));
+  return Array.from({ length: len + 1 }, (_, k) => letters[a + k * (dx + dy * n)]).join('');
+}
+function tryWord(a, b) {
+  const s = read(a, b), back = [...s].reverse().join(''), hit = words.find(v => !v.found && (v.w === s || v.w === back)); if (!hit) return false;
+  hit.found = true; const k = words.filter(v => v.found).length; svg.querySelector('#marks').insertAdjacentHTML('beforeend', bar('found', a, b, COLORS[k % COLORS.length]));
+  Arcade.beep(440 + k * 40, 160, { to: 660 + k * 60, type: 'triangle', vol: 0.08 });
+  if (words.every(v => v.found)) { over = true; Arcade.best('search-' + level, seconds, true); ui.hint.textContent = `All found in ${clock(seconds)}!`; ui.hint.classList.add('result'); Arcade.beep(520, 400, { to: 1040, type: 'triangle', vol: 0.09 }); }
+  update(); return true;
+}
+const live = (a, b) => { svg.querySelector('#live').innerHTML = a == null ? '' : bar('drag', a, b); };
+const spot = e => { const r = svg.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * n, (e.clientY - r.top) / r.height * n]; };
+svg.onpointerdown = e => { if (over) return; const [x, y] = spot(e); from = to = Math.min(n - 1, Math.floor(y)) * n + Math.min(n - 1, Math.floor(x)); svg.setPointerCapture(e.pointerId); live(anchor ?? from, from); };
+svg.onpointermove = e => { if (from == null) return; to = snap(from, ...spot(e)); live(from, to); };
+svg.onpointerup = e => {
+  if (from == null) return;
+  if (from !== to) { tryWord(from, to); anchor = null; live(null); }
+  else if (anchor == null || anchor === from) { anchor = anchor === from ? null : from; live(anchor, anchor); }
+  else { const straight = snap(anchor, ...mid(from)) === from; if (straight && tryWord(anchor, from)) { anchor = null; live(null); } else { anchor = from; live(anchor, anchor); } }
+  from = null;
+};
+svg.onpointercancel = () => { from = null; live(null); };
+setInterval(() => { if (!over && !document.hidden) { seconds++; ui.stat('time', clock(seconds)); } }, 1000);
+picker.onchange = () => { level = picker.value; Arcade.store.set('search.level', level); newGame(); };
+ui.newButton.onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

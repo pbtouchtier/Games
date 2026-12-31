@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff3d6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Ludo</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #fff3d6; --ink: #2a2140; --field: #fffaf0; --field-ink: #2a2140; --pop: #ff9d1c; }
+.board { touch-action: manipulation; }
+.board > svg { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 12px; }
+.token { cursor: default; transition: transform .16s; } .token.can { cursor: pointer; }
+.token.can .ring { animation: ring .7s infinite alternate; } .ring { opacity: 0; }
+.token:focus-visible { outline: none; } .token:focus-visible .ring { opacity: 1; stroke: #2a2140; }
+.under { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 68px; }
+.under .hint { text-align: left; font-size: 17px; min-width: 0; flex: 0 1 auto; }
+.under .hint.result { font-size: 20px; font-weight: 700; }
+#die { width: 64px; height: 64px; flex: none; padding: 0; border: 4px solid #2a2140; border-radius: 16px; background: #fff; touch-action: manipulation; }
+#die svg { width: 100%; height: 100%; display: block; } #die:disabled { cursor: default; }
+#die:not(:disabled) { box-shadow: 0 0 0 5px var(--who); } #die.roll { animation: spin .4s; }
+@keyframes spin { from { transform: rotate(-200deg) scale(.8); } } @keyframes ring { from { opacity: .35; } to { opacity: 1; } }
+@media (pointer: coarse) and (max-height: 480px) { .under { position: fixed; top: 56px; bottom: 10px; right: max(12px, env(safe-area-inset-right)); width: calc(50vw - 170px); min-width: 96px; flex-direction: column; } .under .hint { text-align: center; } }
+@media (prefers-reduced-motion: reduce) { .token { transition: none; } #die.roll { animation: none; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script>
+// The 52 squares of the track, clockwise from red's first square, as [column, row].
+const TRACK = []; const run = (x, y, dx, dy, n) => { for (let i = 0; i < n; i++) TRACK.push([x + dx * i, y + dy * i]); };
+run(1, 6, 1, 0, 5); run(6, 5, 0, -1, 6); run(7, 0, 1, 0, 1); run(8, 0, 0, 1, 6); run(9, 6, 1, 0, 6); run(14, 7, 0, 1, 1); run(14, 8, -1, 0, 6);
+run(8, 9, 0, 1, 6); run(7, 14, -1, 0, 1); run(6, 14, 0, -1, 6); run(5, 8, -1, 0, 6); run(0, 7, 0, -1, 1); run(0, 6, 1, 0, 1);
+const SIDES = [
+  { name: 'Red', c: '#e03a3e', yard: [0, 0], lane: i => [1 + i, 7] }, { name: 'Green', c: '#1e9e58', yard: [9, 0], lane: i => [7, 1 + i] },
+  { name: 'Yellow', c: '#f5b800', yard: [9, 9], lane: i => [13 - i, 7] }, { name: 'Blue', c: '#2a6fdb', yard: [0, 9], lane: i => [7, 13 - i] }];
+const START = p => p * 13, LAST = 50, HOME = 56, SAFE = new Set([0, 13, 26, 39, 8, 21, 34, 47]);
+// A token's place: -1 in the yard, 0 to 50 on the track counted from its own start, 51 to 55 in its lane, 56 home.
+const MODES = { c1: ['You and 1 computer', [1, 0, 2, 0]], c3: ['You and 3 computers', [1, 2, 2, 2]], h2: ['2 players', [1, 0, 1, 0]], h3: ['3 players', [1, 1, 1, 0]], h4: ['4 players', [1, 1, 1, 1]] };
+let mode = Arcade.store.get('ludo.mode', 'c3'); if (!MODES[mode]) mode = 'c3';
+const ui = Arcade.shell({
+  title: 'Ludo', ratio: 1, stats: { home: 'Home' }, hint: '',
+  tools: `<select aria-label="Players">${Object.entries(MODES).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join('')}</select>`,
+});
+const picker = ui.$('select'); picker.value = mode;
+const under = document.createElement('div'); under.className = 'under'; under.innerHTML = '<button type="button" id="die" aria-label="Roll the dice"></button>'; ui.hint.before(under); under.append(ui.hint);
+const die = ui.$('#die');
+let kind, spots, turn, rolled, sixes, over, places, token = 0; // token: cancels waiting steps when a new game starts
+
+const cell = (p, at) => at <= LAST ? TRACK[(START(p) + at) % 52] : at < HOME ? SIDES[p].lane(at - 51) : null;
+const trackAt = (p, at) => at >= 0 && at <= LAST ? (START(p) + at) % 52 : -1;
+function centre(p, k) {
+  const at = spots[p][k];
+  if (at < 0) { const [x, y] = SIDES[p].yard; return [x + (k % 2 ? 4.1 : 1.9), y + (k > 1 ? 4.1 : 1.9)]; }
+  if (at === HOME) { const [dx, dy] = [[-1, 0], [0, -1], [1, 0], [0, 1]][p]; return [7.5 + dx * 0.95 + (dy ? (k - 1.5) * 0.4 : 0), 7.5 + dy * 0.95 + (dx ? (k - 1.5) * 0.4 : 0)]; }
+  const [x, y] = cell(p, at); return [x + 0.5, y + 0.5];
+}
+const movable = (p, n) => spots[p].flatMap((at, k) => (at < 0 ? n === 6 : at + n <= HOME) ? [k] : []);
+const land = (at, n) => at < 0 ? 0 : at + n;
+function victims(p, at) {
+  const t = trackAt(p, at); if (t < 0 || SAFE.has(t)) return [];
+  return spots.flatMap((s, q) => q === p || !kind[q] ? [] : s.flatMap((v, k) => trackAt(q, v) === t ? [[q, k]] : []));
+}
+// How many enemy tokens could reach this square with one roll.
+const danger = (p, at) => { const t = trackAt(p, at); return t < 0 || SAFE.has(t) ? 0 : spots.reduce((n, s, q) => q === p || !kind[q] ? n : n + s.filter(v => { const d = (t - trackAt(q, v) + 52) % 52; return v >= 0 && v <= LAST && d > 0 && d <= 6 && v + d <= LAST; }).length, 0); };
+function best(p, n) {
+  let top = -1e9, pick = 0;
+  for (const k of movable(p, n)) {
+    const from = spots[p][k], to = land(from, n);
+    const v = victims(p, to).reduce((s, [q, j]) => s + 60 + spots[q][j], 0) + (to === HOME ? 55 : 0) + (from < 0 ? 45 : 0) + (from <= LAST && to > LAST ? 30 : 0)
+      + (SAFE.has(trackAt(p, to)) ? 18 : 0) + (danger(p, from) - danger(p, to)) * (12 + from * 0.5) + to * 0.2 + Math.random();
+    if (v > top) { top = v; pick = k; }
+  }
+  return pick;
+}
+
+const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 15 15'); ui.board.prepend(svg);
+const sq = (x, y, f) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${f}" stroke="#2a2140" stroke-width=".04"/>`;
+const STAR = (x, y) => `<path transform="translate(${x + 0.5} ${y + 0.5}) scale(.36)" fill="none" stroke="#2a2140" stroke-width=".16" stroke-linejoin="round" d="M0-1L.29-.4.95-.31.48.15.59.81 0 .5-.59.81-.48.15-.95-.31-.29-.4z"/>`;
+svg.innerHTML = '<rect width="15" height="15" fill="#fffaf0"/>' + TRACK.map(([x, y], i) => sq(x, y, i % 13 ? '#fff' : SIDES[i / 13].c) + (i % 13 === 8 ? STAR(x, y) : '')).join('')
+  + SIDES.map((s, p) => { const [x, y] = s.yard; return `<rect x="${x}" y="${y}" width="6" height="6" fill="${s.c}"/><rect x="${x + 0.9}" y="${y + 0.9}" width="4.200" height="4.200" rx=".7" fill="#fffaf0"/>`
+    + [0, 1, 2, 3].map(k => `<circle cx="${x + (k % 2 ? 4.1 : 1.9)}" cy="${y + (k > 1 ? 4.1 : 1.9)}" r=".62" fill="${s.c}" opacity=".28"/>`).join('') + [0, 1, 2, 3, 4].map(i => sq(...s.lane(i), s.c)).join(''); }).join('')
+  + ['M6 6L7.500 7.500 6 9z', 'M6 6h3L7.500 7.500z', 'M9 6v3L7.500 7.500z', 'M6 9h3L7.500 7.500z'].map((d, p) => `<path d="${d}" fill="${SIDES[p].c}" stroke="#2a2140" stroke-width=".04"/>`).join('') + '<g id="tokens"></g>';
+const layer = svg.querySelector('#tokens'), MARK = ['<circle r=".13" fill="#fff"/>', '<path d="M0-.17L.16.12H-.16z" fill="#fff"/>', '<path d="M-.13-.13h.26v.26h-.26z" fill="#fff"/>', '<path d="M0-.19L.19 0 0 .19-.19 0z" fill="#fff"/>'];
+let els;
+function build() {
+  layer.innerHTML = kind.map((on, p) => on ? [0, 1, 2, 3].map(k => `<g class="token" data-p="${p}" data-k="${k}"><circle class="ring" r=".52" fill="none" stroke="#2a2140" stroke-width=".12"/><circle r=".5" fill="transparent"/><circle r=".36" fill="${SIDES[p].c}" stroke="#2a2140" stroke-width=".08"/>${MARK[p]}</g>`).join('') : '').join('');
+  els = SIDES.map(() => []); for (const g of layer.children) els[g.dataset.p][g.dataset.k] = g;
+}
+function render() {
+  const shared = {};
+  spots.forEach((s, p) => { if (kind[p]) s.forEach((at, k) => { if (at >= 0 && at < HOME) { const c = cell(p, at).join(); (shared[c] ||= []).push(els[p][k]); } }); });
+  const can = rolled > 0 && kind[turn] === 1 && !over ? movable(turn, rolled) : [];
+  spots.forEach((s, p) => { if (kind[p]) s.forEach((at, k) => {
+    let [x, y] = centre(p, k), z = at === HOME ? 0.55 : 1; const g = els[p][k];
+    if (at >= 0 && at < HOME) { const l = shared[cell(p, at).join()], i = l.indexOf(g); if (l.length > 1) { z = 0.68; const a = i / l.length * 7 + 0.8; x += Math.cos(a) * 0.23; y += Math.sin(a) * 0.23; } }
+    g.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
+    const go = p === turn && can.includes(k); g.classList.toggle('can', go);
+    if (go) { g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Move ${SIDES[p].name.toLowerCase()} piece ${k + 1}`); } else for (const a of ['tabindex', 'role', 'aria-label']) g.removeAttribute(a);
+  }); });
+  const seat = kind[turn] === 1 ? turn : 0; ui.stat('home', `${spots[seat].filter(v => v === HOME).length}/4`);
+  die.style.setProperty('--who', SIDES[turn].c); die.disabled = over || rolled !== 0 || kind[turn] !== 1;
+}
+const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+function face(n) { die.innerHTML = `<svg viewBox="0 0 30 30" aria-hidden="true">${PIPS[n].map(i => `<circle cx="${7 + i % 3 * 8}" cy="${7 + Math.floor(i / 3) * 8}" r="3" fill="#2a2140"/>`).join('')}</svg>`; }
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const humans = () => kind.filter(v => v === 1).length, who = p => humans() === 1 ? (kind[p] === 1 ? 'You' : SIDES[p].name) : SIDES[p].name;
+function status(text, result) { ui.hint.textContent = text; ui.hint.classList.toggle('result', !!result); }
+function prompt(lead = '') {
+  render(); status(lead + (kind[turn] === 1 ? (humans() === 1 ? 'Your turn. Tap the dice.' : `${SIDES[turn].name}, tap the dice.`) : `${SIDES[turn].name} is rolling…`));
+  if (kind[turn] === 2) { const t = token; setTimeout(() => { if (t === token) roll(); }, 420); }
+}
+function pass(lead) { sixes = 0; rolled = 0; do turn = (turn + 1) % 4; while (!kind[turn] || places.includes(turn)); prompt(lead); }
+async function roll(n = 1 + Math.floor(Math.random() * 6)) {
+  if (rolled || over) return; const t = token;
+  rolled = n; die.disabled = true; face(n); die.classList.remove('roll'); void die.offsetWidth; die.classList.add('roll'); Arcade.beep(180, 160, { to: 320, vol: 0.03 });
+  await wait(430); if (t !== token) return;
+  sixes = n === 6 ? sixes + 1 : 0;
+  if (sixes === 3) { status('Three sixes in a row, so the turn passes.'); await wait(900); if (t === token) pass(); return; }
+  const can = movable(turn, n);
+  if (!can.length) { status(`${who(turn)} rolled ${n}. No move.`); await wait(600); if (t === token) { if (n === 6) { rolled = 0; prompt(); } else pass(); } return; }
+  if (kind[turn] === 2) { status(`${SIDES[turn].name} rolled ${n}.`); await wait(200); if (t === token) move(best(turn, n)); return; }
+  if (can.length === 1 || can.every(k => spots[turn][k] === spots[turn][can[0]])) return move(can[0]);
+  status(`${n}! Pick a piece to move.`); render();
+}
+async function move(k) {
+  const p = turn, n = rolled, t = token; if (!n || over || !movable(p, n).includes(k)) return;
+  const steps = spots[p][k] < 0 ? 1 : n, target = land(spots[p][k], n); rolled = -1; // -1: moving, so taps and rolls wait
+  layer.append(els[p][k]);
+  for (let i = 0; i < steps; i++) { spots[p][k]++; render(); Arcade.beep(300 + i * 30, 40, { type: 'triangle', vol: 0.06 }); await wait(kind[p] === 2 ? 95 : 140); if (t !== token) return; }
+  const hit = victims(p, target); for (const [q, j] of hit) spots[q][j] = -1;
+  if (hit.length) Arcade.beep(420, 260, { to: 120, vol: 0.05 }); else if (target === HOME) Arcade.beep(520, 260, { to: 1040, type: 'triangle', vol: 0.08 });
+  rolled = 0;
+  if (spots[p].every(v => v === HOME)) {
+    over = true; render(); const mine = kind[p] === 1;
+    if (mine && humans() === 1) Arcade.best('ludo', (Arcade.best('ludo') || 0) + 1);
+    status(humans() === 1 ? (mine ? 'All four home. You win!' : `${SIDES[p].name} wins this one.`) : `${SIDES[p].name} wins!`, true); return;
+  }
+  if (n === 6 || hit.length || target === HOME) prompt(hit.length ? 'Sent home! Roll again. ' : 'Roll again. '); else pass();
+}
+const pick = e => { const g = e.target.closest?.('.token.can'); if (g && rolled > 0) move(+g.dataset.k); };
+layer.onclick = pick; layer.onkeydown = e => { if ((e.code === 'Enter' || e.code === 'Space') && !e.repeat) { e.preventDefault(); pick(e); } };
+die.onclick = () => roll();
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat && !die.disabled && !e.target.closest?.('button, select, a, .token')) { e.preventDefault(); roll(); } });
+function newGame() { token++; kind = MODES[mode][1]; spots = SIDES.map(() => [-1, -1, -1, -1]); turn = 0; rolled = 0; sixes = 0; over = false; places = []; build(); face(6); prompt(); }
+picker.onchange = () => { mode = picker.value; Arcade.store.set('ludo.mode', mode); newGame(); };
+ui.newButton.onclick = newGame;
+newGame();
+</script>
+</body>
+</html>

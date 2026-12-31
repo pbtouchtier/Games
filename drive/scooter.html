@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1fae8e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Scooter Delivery</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #1fae8e; --ink: #04261e; --field: #04261e; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+const { W, H, any, SEG } = Road, SCOOT = { max: 5400, gas: 2600, brake: 7000, coast: 1800, turn: 1.7, pull: 0.2, rough: 5200 }, COLORS = ['#2f80ed', '#ffb01f', '#e8433f', '#a35bff', '#f4f4f8'];
+let road, me, cars, homes, flying, score, streak, lives, note, wobble, built;
+function extend() {
+  const from = road.segs.length; road.wander(240, 3, 0.6); const fast = Math.min(1, from / 2400);
+  for (let i = from; i < road.segs.length; i += 5) for (const s of [-1, 1]) if (Math.random() < 0.75) road.put(i * SEG, s * (1.95 + Math.random() * 0.3), 'house', { c: any(['#f3d9a4', '#f7c6b6', '#cfe3f0', '#d9e8bf', '#f6eedd']), r: any(['#b5482f', '#3b6fb0', '#5b7a4a', '#8a4fa0']) }); else road.put(i * SEG, s * 1.6, any(['tree', 'lamp', 'bush']));
+  for (let i = Math.max(from, 110); i < road.segs.length - 6; i += Math.round(92 - fast * 36)) { const all = road.segs.slice(i, i + 9).flatMap(g => g.things.filter(t => t.kind === 'house' && !t.on)); const t = any(all.length ? all : [null]); if (t) { t.on = true; homes.push(t); } }
+  for (let i = Math.max(from, 40); i < road.segs.length; i += Math.round(50 - fast * 24)) { const k = Math.random(); if (k < 0.45) cars.push({ z: i * SEG, x: any([-0.6, 0, 0.6]), v: 2000 + Math.random() * 1800, kind: any(['car', 'van', 'car']), c: any(COLORS) }); else road.put(i * SEG, any([-0.65, -0.2, 0.25, 0.65]), k < 0.75 ? 'cone' : 'hole', { bad: true }); }
+}
+function lose(text) { lives--; streak = 0; note = { text, left: 1.2 }; game.ui.stat('lives', lives); Arcade.beep(220, 250, { to: 90, vol: 0.05 }); if (!lives) { const top = Arcade.best('scooter', score); game.ui.stat('best', top); game.over('Shift over', `You earned ${score} points${score && score === top ? ', your best yet' : ''}.`); } }
+function toss() {
+  if (flying || wobble > 0) return; const near = homes.filter(t => t.z > me.z - 300 && t.z < me.z + 6000).sort((a, b) => a.z - b.z)[0], side = near ? Math.sign(near.x) : me.x < 0 ? -1 : 1;
+  flying = { kind: 'parcel', x: me.x, z: me.z + 200, side, t: 0, v: me.v + 1500, up: 3 }; Arcade.beep(380, 120, { to: 620, vol: 0.04 });
+}
+const game = Arcade.canvasGame({
+  id: 'scooter', title: 'Scooter Delivery', width: W, height: H, home: '../index.html#drive', stats: { lives: 'Lives', score: 'Score', best: 'Best' }, intro: 'Throw a parcel to every house with a green sign, just before you reach it. Miss three and the shift is over.',
+  hint: '← → to steer, ↓ to brake, Space to throw. P to pause.', touchHint: 'Hold the arrows to steer. Tap Throw just before a green sign.', keys: [...Road.KEYS, 'Space'], pad: [...Road.PAD.steer, Road.PAD.brake, ['Throw', 'Space']],
+  reset() { road = Road.create({ ...Road.THEMES.town }); cars = []; homes = []; road.stretch(30); extend(); me = { z: 1200, x: 0, v: 0, steer: 0 }; flying = null; score = 0; streak = 0; lives = 3; wobble = 0; note = { text: 'Look for the green signs', left: 2.2 }; game.ui.stat('score', 0); game.ui.stat('lives', 3); game.ui.stat('best', Arcade.best('scooter') || 0); },
+  press(code) { if (code === 'Space') toss(); },
+  update(dt) {
+    note.left -= dt; if (wobble > 0) wobble -= dt; const quick = { ...SCOOT, max: Math.min(SCOOT.max + me.z / 220, 9000) };
+    road.drive(me, dt, { ...Road.input(game.held), gas: true }, quick); if (road.length - me.z < 170 * SEG) extend();
+    const hurt = () => { wobble = 1.1; me.v *= 0.35; streak = 0; score = Math.max(0, score - 25); game.ui.stat('score', score); note = { text: 'Careful! −25', left: 1 }; Arcade.beep(170, 260, { to: 70, type: 'sawtooth', vol: 0.05 }); };
+    if (wobble <= 0) for (let k = 0; k < 2; k++) for (const t of road.at(me.z + k * SEG).things) if (t.bad && road.touching(me, t, 170, 170)) { t.bad = false; hurt(); break; }
+    for (const o of cars) { o.z += o.v * dt; if (wobble <= 0 && me.v > o.v && road.touching(me, o, 270, 270)) { me.z = o.z - 290; hurt(); me.v = o.v * 0.5; } } cars = cars.filter(o => o.z > me.z - 2500); if (game.state !== 'playing') return;
+    if (flying) {
+      const f = flying; f.t += dt / 0.42; f.z += f.v * dt; f.x += f.side * dt * 4.2; f.up = 3 + Math.sin(Math.min(1, f.t) * Math.PI) * 2.4 - f.t * 2.4;
+      const hit = homes.find(t => Math.sign(t.x) === f.side && Math.abs(t.z - f.z) < 1200 && Math.abs(f.x) > 1.25);
+      if (hit) { hit.on = false; homes.splice(homes.indexOf(hit), 1); streak++; const v = 100 + Math.min(streak - 1, 8) * 25; score += v; game.ui.stat('score', score); note = { text: `Delivered! +${v}`, left: 1.1 }; flying = null; Arcade.beep(520, 220, { to: 900, type: 'triangle', vol: 0.08 }); } else if (f.t >= 1) flying = null;
+    }
+    const late = homes[0]; if (late && late.z < me.z - 500) { late.on = false; homes.shift(); lose('Missed one!'); }
+  },
+  draw(ctx) { road.draw(ctx, me, flying ? [...cars, flying] : cars, { kind: 'scooter', c: '#ff5a5f', lean: me.steer * 0.22 + (wobble > 0 ? Math.sin(wobble * 22) * 0.2 * wobble : 0), brake: Road.input(game.held).brake }); Road.dial(ctx, me.v / 130); if (game.state === 'playing') Road.banner(ctx, note); },
+});
+</script>
+</body>
+</html>

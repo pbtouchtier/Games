@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff7a59">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Spell It</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #ff7a59; --ink: #2d0f05; --field: #fff; --field-ink: #2d0f05; --pop: #2d0f05; --pop-ink: #fff; }
+.slots { display: flex; gap: 2cqw; }
+.slots b { width: min(17cqw, 15cqh, 110px); aspect-ratio: 1; border: 5px dashed #2d0f05; border-radius: 20px; display: grid; place-items: center; font-size: min(11cqw, 10cqh, 72px); line-height: 1; }
+.slots b.full { background: #fff; border-style: solid; border-color: #fff; }
+.choices button:disabled { visibility: hidden; } .pic { font-size: min(30cqh, 44cqw); line-height: 1.1; border: 0; background: none; padding: 0; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const WORDS = { 3: '🐱cat 🐶dog 🌞sun 🚌bus 🐷pig 🎩hat 🐝bee 🚗car 🐮cow 🦊fox 🥚egg 🔑key 🐜ant 🦉owl 📦box 🛏bed 🥧pie', 4: '🐟fish 🐸frog ⭐star 🌙moon 🦆duck 🌳tree 🚢ship ⚽ball 🐻bear 🎂cake ⛵boat 🐐goat 🦁lion 📖book 🥁drum 🔔bell', 5: '🍎apple 🐯tiger 🚂train 🏠house 🍋lemon 🍕pizza 🤖robot 🐍snake 🐳whale 🍞bread 👑crown 🐑sheep' };
+const list = n => WORDS[n].split(' ').map(s => { const w = s.match(/[a-z]+$/)[0]; return [s.slice(0, -w.length), w]; });
+let word, at, turn = 0, last; const box = document.createElement('div'); box.style.display = 'contents';
+const ui = Kids.game({ title: 'Spell It', intro: 'Tap the letters in order to spell the picture.', tools: '<select aria-label="Word length"><option value="3">3 letters</option><option value="4">4 letters</option><option value="5">5 letters</option></select>', start: next });
+ui.board.prepend(box); ui.$('select').onchange = e => { e.target.blur(); if (ui.$('.overlay').hidden) next(); };
+function next() {
+  const id = ++turn; let p; do p = Kids.any(list(ui.$('select').value)); while (p[1] === last); [, word] = p; last = word; at = 0;
+  box.innerHTML = `<button type="button" class="pic" aria-label="${word}. Hear it again">${p[0]}</button><div class="slots">${[...word].map(() => '<b></b>').join('')}</div><div class="choices"></div>`;
+  box.querySelector('.pic').onclick = () => Kids.say(word);
+  let order; do order = Kids.mix([...word]); while (order.join('') === word);
+  for (const c of order) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = c; box.querySelector('.choices').append(b);
+    b.onclick = () => {
+      if (c !== word[at]) { b.classList.remove('no'); void b.offsetWidth; b.classList.add('no'); setTimeout(() => b.classList.remove('no'), 400); Arcade.beep(240, 120, { type: 'triangle', vol: 0.06 }); return; }
+      const s = box.querySelector('.slots').children[at]; s.textContent = c; s.className = 'full'; b.disabled = true; at++; Arcade.beep(400 + at * 60, 100, { type: 'triangle', vol: 0.07 });
+      if (at === word.length) { ui.star(`${[...word].join(', ').toUpperCase()}. ${word}!`); setTimeout(() => { if (id === turn) next(); }, 2600); } else Kids.say(c.toUpperCase());
+    };
+  }
+  Kids.say(`Spell ${word}`);
+}
+addEventListener('keydown', e => { if (/^[a-z]$/i.test(e.key) && !e.metaKey && !e.ctrlKey) [...box.querySelectorAll('.choices button')].find(b => !b.disabled && b.textContent === e.key.toLowerCase())?.click(); });
+</script>
+</body>
+</html>

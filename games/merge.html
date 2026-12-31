@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2b21b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>2048</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #f2b21b; --ink: #2b1d00; --field: #b97f00; --field-ink: #fff; --pop: #2b1d00; --pop-ink: #fff; }
 .board { width: min(100cqw, 100cqh, 620px); container-type: inline-size; background: var(--field); border-radius: 14px; }
@@ -26,7 +33,7 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
 <script>
 const DIRS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 const WASD = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'ArrowLeft', KeyD: 'ArrowRight' };

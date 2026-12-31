@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2356c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Pairs</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #c2356c; --ink: #fff; --field: #7d1a42; --field-ink: #fff; --pop: #ffd23f; }
 .board { touch-action: manipulation; container-type: inline-size; }
@@ -23,7 +30,7 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
 <script>
 const SIZES = { small: [4, 3], medium: [4, 5], large: [6, 5] }; // columns, rows
 const ART = { // name: 40x40 drawing

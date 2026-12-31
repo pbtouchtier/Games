@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5a6ff0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Join the Dots</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #5a6ff0; --ink: #fff; --field: #fff; --field-ink: #131a45; --pop: #ffd23f; }
+.sheet { flex: 1; min-height: 0; width: 100%; max-width: 760px; background: #fff; border-radius: 30px; cursor: pointer; }
+.sheet text { font: 700 5.4px Futura, "Century Gothic", sans-serif; text-anchor: middle; fill: #131a45; pointer-events: none; } .line { fill: none; stroke: #131a45; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+.dot { fill: #c9d0f5; } .dot.next { fill: #ffc21a; animation: beat .6s infinite alternate; } .dot.hit { fill: #19b27b; } @keyframes beat { to { r: 6.6px; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+// Each picture: name, colour, corner points on a 100 by 100 sheet, and extra details that appear at the end.
+const PICS = [
+  ['a star', '#ffcf33', '50 8 61 38 93 38 67 58 77 90 50 70 23 90 33 58 7 38 39 38', '<circle cx="42" cy="50" r="2.500"/><circle cx="58" cy="50" r="2.500"/><path class="line" d="M42 58q8 7 16 0"/>'],
+  ['a house', '#ff8a6b', '50 10 90 46 78 46 78 90 22 90 22 46 10 46', '<path d="M42 90V66h16v24z" fill="#6b3a26"/><path d="M29 54h12v12H29zM59 54h12v12H59z" fill="#bfe6ff"/>'],
+  ['a fish', '#38b6e8', '8 50 28 30 52 26 72 42 92 26 88 50 92 74 72 58 52 74 28 70', '<circle cx="26" cy="46" r="3"/><path class="line" d="M42 40q8 10 0 20"/>'],
+  ['a boat', '#f06b4f', '50 8 80 58 54 58 92 66 78 90 22 90 8 66 46 58 46 14', '<path class="line" d="M50 60V16"/><path d="M4 94q8-6 16 0t16 0 16 0 16 0 16 0 12 0" class="line" style="stroke:#38b6e8"/>'],
+  ['a kite', '#b06bff', '50 6 80 40 50 80 20 40', '<path class="line" d="M50 6V80M20 40H80M50 80q-10 6 0 10t0 8"/>'],
+  ['a heart', '#ff4f6d', '50 30 62 14 80 12 92 28 88 50 70 72 50 90 30 72 12 50 8 28 20 12 38 14', '<circle cx="40" cy="42" r="2.500"/><circle cx="60" cy="42" r="2.500"/><path class="line" d="M42 52q8 8 16 0"/>'],
+  ['a rocket', '#e84a5f', '50 6 64 26 64 58 82 78 64 74 58 86 42 86 36 74 18 78 36 58 36 26', '<circle cx="50" cy="36" r="7" fill="#bfe6ff" stroke="#131a45" stroke-width="1.500"/><path d="M44 88l6 10 6-10z" fill="#ffb01f"/>'],
+  ['a tree', '#2fae66', '50 6 70 30 60 30 80 54 66 54 88 78 56 78 56 94 44 94 44 78 12 78 34 54 20 54 40 30 30 30', '<g fill="#ff4f6d"><circle cx="50" cy="26" r="2.500"/><circle cx="42" cy="48" r="2.500"/><circle cx="60" cy="50" r="2.500"/><circle cx="48" cy="68" r="2.500"/></g>'],
+  ['a car', '#ffb01f', '6 70 6 52 24 48 36 30 66 30 80 48 94 54 94 70', '<path d="M31 48l8-12h10v12zM53 48V36h11l9 12z" fill="#bfe6ff"/><g fill="#131a45"><circle cx="28" cy="70" r="10"/><circle cx="72" cy="70" r="10"/></g><g fill="#fff"><circle cx="28" cy="70" r="4"/><circle cx="72" cy="70" r="4"/></g>'],
+  ['a cat', '#ff9d4d', '14 10 34 24 66 24 86 10 90 50 76 78 50 90 24 78 10 50', '<circle cx="36" cy="48" r="4"/><circle cx="64" cy="48" r="4"/><path d="M46 60h8l-4 5z" fill="#ff4f6d"/><path class="line" d="M50 65v5M24 62l-16-3M24 67l-16 3M76 62l16-3M76 67l16 3"/>'],
+];
+let deck = [], pts, name, color, extra, at, turn = 0;
+const ui = Kids.game({ title: 'Join the Dots', intro: 'Tap the numbers in order: 1, 2, 3…', tools: '<select aria-label="Labels"><option value="123">123</option><option value="ABC">ABC</option></select>', again: 'New picture', start: next });
+ui.board.insertAdjacentHTML('afterbegin', '<svg class="sheet" viewBox="0 0 100 100"></svg>'); const svg = ui.$('.sheet');
+const label = i => ui.$('select').value === 'ABC' ? Kids.LETTERS[i] : i + 1;
+function next() { turn++; if (!deck.length) deck = Kids.mix(PICS); const p = deck.pop(); [name, color, , extra] = p; const v = p[2].split(' ').map(Number); pts = v.flatMap((x, i) => i % 2 ? [] : [[x, v[i + 1]]]); at = 0; draw(); Kids.say(`Start at ${label(0)}`); }
+function draw() {
+  const done = at === pts.length, line = pts.slice(0, at).map(p => p.join(' ')).join('L'), cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  svg.innerHTML = (at ? `<path class="line" d="M${line}${done ? 'Z' : ''}" ${done ? `style="fill:${color}"` : ''}/>` : '') + (done ? extra : pts.map(([x, y], i) => `<circle class="dot ${i < at ? 'hit' : i === at ? 'next' : ''}" cx="${x}" cy="${y}" r="5"/><text x="${x}" y="${y + 1.9}">${label(i)}</text>`).join(''));
+}
+svg.onpointerdown = svg.onpointermove = e => {
+  if (at >= (pts?.length || 0) || (e.type === 'pointermove' && !e.buttons)) return; const m = svg.getScreenCTM(), x = (e.clientX - m.e) / m.a, y = (e.clientY - m.f) / m.d; if (Math.hypot(pts[at][0] - x, pts[at][1] - y) > 7.5) return;
+  Arcade.beep(320 + at * 40, 100, { type: 'triangle', vol: 0.07 }); at++; draw();
+  if (at === pts.length) { const id = turn; ui.star(`It’s ${name}!`); setTimeout(() => { if (id === turn) next(); }, 3200); } else Kids.say(String(label(at - 1)));
+};
+svg.style.touchAction = 'none'; ui.$('select').onchange = e => { e.target.blur(); if (pts) draw(); };
+</script>
+</body>
+</html>

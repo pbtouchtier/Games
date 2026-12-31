@@ -1,4 +1,5 @@
-// Shared plumbing: page frame, saved scores, sound, overlay, and a canvas game loop.
+// Shared plumbing: page frame, saved scores, sound, fullscreen, overlay, and a canvas game loop.
+// After changing anything in shared/, raise the ?v= number in every page so browsers don't mix old and new files.
 const Arcade = (() => {
   const store = {
     get(key, fallback) {
@@ -34,12 +35,32 @@ const Arcade = (() => {
     } catch { /* no audio available */ }
   }
 
-  // Builds the page frame. o: {title, ratio, stats: {key: label}, tools: html, hint, touchHint}
+  // Opened from a home screen icon, so there are no browser bars to hide.
+  const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+  const canFill = !installed && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); // false on iPhones
+  const filled = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  async function toggleFull() {
+    const root = document.documentElement;
+    try {
+      if (filled()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else await (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
+    } catch { /* the browser said no */ }
+  }
+
+  // Upright phones have height to spare, so games can ask for a taller field than usual.
+  // Returns a height between normal and max, in the game's own units. buttons: the game has a row of on-screen buttons.
+  function fieldHeight(width, normal, max, buttons = false) {
+    if (!matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 760px)').matches) return normal;
+    const free = innerHeight - (buttons ? 245 : 175);
+    return Math.round(Math.max(normal, Math.min(max, width * free / (innerWidth - 24))));
+  }
+
+  // Builds the page frame. o: {title, ratio, stats: {key: label}, tools: html, hint, touchHint, home: link for the back button}
   function shell(o) {
     const coarse = matchMedia('(pointer: coarse)').matches;
     document.body.innerHTML = `
       <header class="bar">
-        <a class="back" href="../index.html" aria-label="All games">←</a>
+        <a class="back" href="${o.home || '../index.html'}" aria-label="All games">←</a>
         <h1>${o.title}</h1>
         <dl class="stats">${Object.entries(o.stats).map(([k, label]) =>
           `<div><dt>${label}</dt><dd data-stat="${k}">0</dd></div>`).join('')}</dl>
@@ -47,6 +68,9 @@ const Arcade = (() => {
           <button type="button" data-act="sound"></button>
           <button type="button" data-act="new">New game</button>
         </div>
+        <button type="button" class="full" aria-label="Full screen" aria-pressed="false" ${canFill ? '' : 'hidden'}>
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path class="out" d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/><path class="in" d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg>
+        </button>
       </header>
       <main class="stage"><div class="board" style="--ratio:${o.ratio}">
         <div class="overlay" role="dialog" aria-live="polite" hidden><h2></h2><p></p><button type="button"></button></div>
@@ -63,6 +87,12 @@ const Arcade = (() => {
     sound.onclick = () => { muted = !muted; store.set('muted', muted); label(); beep(660); };
     // A mouse click shouldn't leave focus on a toolbar button, or Space would press it mid-game.
     $('.tools').addEventListener('click', e => { if (e.detail > 0 && e.target.tagName === 'BUTTON') e.target.blur(); });
+
+    const full = $('.full');
+    full.onclick = e => { toggleFull(); if (e.detail > 0) full.blur(); };
+    for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => {
+      full.setAttribute('aria-pressed', filled()); full.setAttribute('aria-label', filled() ? 'Leave full screen' : 'Full screen');
+    });
 
     const fire = () => { if (onGo && performance.now() >= lockedUntil) { const f = onGo; hide(); f(); } };
     go.onclick = fire;
@@ -197,5 +227,5 @@ const Arcade = (() => {
     };
   }
 
-  return { store, best, beep, shell, swipe, canvasGame };
+  return { store, best, beep, shell, swipe, canvasGame, fieldHeight, installed };
 })();

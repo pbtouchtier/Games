@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#19734f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Train Driver</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #19734f; --ink: #fff; --field: #0a2d1f; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+const { W, H, any, SEG, clamp } = Road, MAX = 9000, KMH = 60, STOPS = 6, NAMES = ['Oakfield', 'Riverside', 'Hilltop', 'Millbrook', 'Seaview', 'Ashton', 'Greenhill', 'Westport', 'Fernley', 'Lakeside'];
+Road.Art.signal = (c, t) => { Road.box(c, -0.18, -7, 0.36, 7, 0, '#30343f'); Road.box(c, -0.95, -10, 1.9, 3.4, 0.5, '#1c1f2b'); Road.ball(c, 0, -9.1, 0.62, t.red ? '#ff3b30' : '#4a2020'); Road.ball(c, 0, -7.5, 0.62, t.red ? '#1c4028' : '#2fe06f'); if (t.red) { c.globalAlpha = 0.3; Road.ball(c, 0, -9.1, 1.5, '#ff3b30'); c.globalAlpha = 1; } };
+let road, me, stations, signals, limits, score, clock, note, now, board, limit, over, halt, handle;
+const game = Arcade.canvasGame({
+  id: 'train', title: 'Train Driver', width: W, height: H, home: '../index.html#drive', stats: { stop: 'Station', time: 'Time', score: 'Score', best: 'Best' }, intro: `Drive to all ${STOPS} stations. Stop at the board, wait at red signals and keep to the speed limits. Trains take a long time to stop!`,
+  hint: '↑ for more power, ↓ to brake. P to pause.', touchHint: 'Hold Go for power and Brake to slow down. Brake early!', keys: Road.KEYS, pad: [Road.PAD.brake, Road.PAD.go],
+  reset() {
+    road = Road.create({ ...Road.THEMES.rail }); stations = []; signals = []; limits = []; const names = NAMES.slice().sort(() => Math.random() - 0.5); road.stretch(50);
+    for (let i = 0; i < STOPS; i++) {
+      road.wander(70, 1.4, 0.5); const bend = road.segs.length; road.stretch(70, any([-1, 1]) * 3.6); const kmh = any([60, 70, 80]); limits.push({ from: bend * SEG, to: road.segs.length * SEG, kmh }); road.put((bend - 26) * SEG, 1.2, 'sign', { round: true, text: kmh });
+      road.wander(60, 1.2, 0.5); const sig = { z: road.segs.length * SEG, wait: Math.random() < 0.55 ? 3 + Math.random() * 6 : 0 }; sig.thing = road.put(sig.z, 1, 'signal', { red: sig.wait > 0 }); signals.push(sig);
+      road.stretch(75); const z = (road.segs.length - 8) * SEG; road.stretch(20); stations.push({ z, name: names[i] }); road.put(z, -0.78, 'sign', { text: 'STOP', c: '#d9232e', w: 3.6 });
+      for (let k = -34; k < 4; k++) { road.at(z + k * SEG).mark = [-2.4, -0.7, k % 2 ? '#c4c9d4' : '#ccd1db']; if (k % 9 === 0) road.put(z + k * SEG, -1.75, 'stop', { people: 2 + Math.floor(Math.random() * 5) }); } road.put(z - 20 * SEG, -3.4, 'house', { r: '#19734f' });
+    }
+    road.stretch(170); road.dress(4, road.segs.length, [['tree', {}, 1.6], ['pine', {}, 1.6], ['bush', {}, 1.3], ['house', () => ({ r: any(['#b5482f', '#3b6fb0']) }), 3]], 2);
+    for (const g of road.segs) g.things = g.things.filter(t => !(['tree', 'pine', 'bush'].includes(t.kind) || (t.kind === 'house' && t.r !== '#19734f')) || t.x > 0 || !stations.some(s => t.z > s.z - 7600 && t.z < s.z + 1200));
+    me = { z: 1200, x: 0, v: 0 }; score = 0; clock = 0; now = 0; board = 0; limit = 0; over = 0; halt = 0; handle = 0; note = { text: `Next station: ${stations[0].name}`, left: 3 }; hud(); game.ui.stat('best', Arcade.best('train') || 0);
+  },
+  update(dt) {
+    note.left -= dt; clock += dt; const c = Road.input(game.held), s = stations[now]; handle += ((c.brake ? -1 : c.gas ? 1 : 0) - handle) * Math.min(1, dt * 6);
+    if (board > 0) { if ((board -= dt) <= 0) next(); hud(); return; }
+    me.v = clamp(me.v + (halt > 0 || c.brake ? -2300 : c.gas ? 1500 * (1 - me.v / MAX * 0.6) : -120) * dt, 0, MAX); me.z += me.v * dt; if (halt > 0) halt = me.v > 0 ? halt : 0;
+    for (const g of signals) { // a red signal clears some seconds after the train comes near
+      if (g.wait > 0 && g.z - me.z < 11000) { g.wait -= dt; if (g.wait <= 0) { g.thing.red = false; if (g.z > me.z) Arcade.beep(660, 160, { type: 'triangle', vol: 0.07 }); } }
+      if (!g.passed && me.z >= g.z) { g.passed = true; if (g.wait > 0) { score -= 100; halt = 1; note = { text: 'You passed a red signal! −100', left: 2 }; Arcade.beep(300, 500, { to: 150, type: 'sawtooth', vol: 0.06 }); } }
+    }
+    const zone = limits.find(l => me.z > l.from && me.z < l.to); limit = zone?.kmh || 0; if (limit && me.v / KMH > limit + 5) { over += dt; if (over > 0.7) { over = 0; score -= 10; note = { text: `Too fast! The limit is ${limit}`, left: 0.9 }; Arcade.beep(240, 90, { vol: 0.04 }); } } else over = 0;
+    const off = (me.z - s.z) / 40; // metres
+    if (me.v < 5 && Math.abs(off) < 38) { const m = Math.abs(Math.round(off)), v = 200 - m * 4; score += v; me.v = 0; board = 2.6; note = { text: `${m < 4 ? 'Perfect stop!' : `${m} m from the board.`} +${v}`, left: 2.4 }; Arcade.beep(660, 180, { type: 'triangle', vol: 0.08 }); setTimeout(() => Arcade.beep(520, 260, { type: 'triangle', vol: 0.08 }), 190); }
+    else if (off > 40) { note = { text: `You missed ${s.name}!`, left: 2 }; Arcade.beep(220, 250, { to: 90, vol: 0.05 }); next(true); } hud();
+  },
+  draw(ctx) {
+    road.draw(ctx, me, []); if (game.state === 'ready') return; const s = stations[now], sig = signals.find(g => !g.passed);
+    // The driver's desk
+    const top = H * 0.83; ctx.fillStyle = '#263041'; ctx.beginPath(); ctx.moveTo(0, top + 16); ctx.quadraticCurveTo(W / 2, top - 22, W, top + 16); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill(); ctx.fillStyle = '#38465c'; for (const x of [0, W - 16]) ctx.fillRect(x, 0, 16, H);
+    const y = (H + top) / 2 + 4, r = (H - top) * 0.4; ctx.strokeStyle = '#ffffff30'; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(W / 2, y + r * 0.45, r * 1.15, Math.PI, 0); ctx.stroke(); const a = Math.PI * (1 + me.v / MAX); ctx.strokeStyle = limit && me.v / KMH > limit + 5 ? '#ff6b5e' : '#ffd23f'; ctx.beginPath(); ctx.arc(W / 2, y + r * 0.45, r * 1.15, Math.PI, a); ctx.stroke();
+    Road.text(ctx, Math.round(me.v / KMH), W / 2, y + r * 0.1, r * 0.75, '#fff'); Road.text(ctx, 'km/h', W / 2, y + r * 0.68, r * 0.32, '#c9cfdb');
+    const m = s ? Math.round((s.z - me.z) / 40) : 0, w = W * 0.31; Road.box(ctx, 24, y - r * 0.9, w, r * 1.8, 12, '#141a26'); Road.text(ctx, board > 0 ? 'Doors open' : s?.name || '', 24 + w / 2, y - r * 0.38, Math.min(22, r * 0.5), '#9fe0b8'); Road.text(ctx, `${Math.max(0, m)} m`, 24 + w / 2, y + r * 0.4, Math.min(26, r * 0.62), m < 160 ? '#ffd23f' : '#fff');
+    const x = W - 24 - w; Road.box(ctx, x, y - r * 0.9, w, r * 1.8, 12, '#141a26'); if (limit) { Road.ball(ctx, x + w * 0.24, y, r * 0.62, '#d9232e'); Road.ball(ctx, x + w * 0.24, y, r * 0.47, '#fff'); Road.text(ctx, limit, x + w * 0.24, y + 1, r * 0.52, '#111'); }
+    if (sig && sig.z - me.z < 11000) { Road.ball(ctx, x + w * 0.55, y, r * 0.42, sig.thing.red ? '#ff3b30' : '#2fe06f'); } Road.box(ctx, x + w * 0.79, y - r * 0.7, 10, r * 1.4, 5, '#ffffff30'); Road.box(ctx, x + w * 0.79 - 12, y - handle * r * 0.5 - 6, 34, 12, 6, handle > 0.1 ? '#2fe06f' : handle < -0.1 ? '#ff6b5e' : '#fff');
+    if (game.state === 'playing') Road.banner(ctx, note);
+  },
+});
+function next(quiet) {
+  now++; if (now < STOPS) { if (!quiet) note = { text: `Next station: ${stations[now].name}`, left: 3 }; return; }
+  const spare = Math.max(0, Math.round(260 - clock)); score = Math.max(0, score + spare); const top = Arcade.best('train', score); hud(); game.ui.stat('best', top); game.over('End of the line!', `${score} points, with ${spare} for good time${score && score === top ? '. Your best yet' : ''}.`);
+}
+function hud() { game.ui.stat('stop', `${Math.min(now + 1, STOPS)}/${STOPS}`); game.ui.stat('time', `${Math.floor(clock / 60)}:${String(Math.floor(clock % 60)).padStart(2, '0')}`); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

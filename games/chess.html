@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#46525e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Chess</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #46525e; --ink: #fff; --field: #2a323a; --field-ink: #fff; --pop: #ffd23f; }
 .board { touch-action: manipulation; border-radius: 6px; overflow: hidden; }
@@ -24,8 +31,8 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
-<script src="../shared/chess.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/chess.js?v=3"></script>
 <script>
 const LEVELS = { easy: { depth: 1, ms: 200, noise: 110 }, medium: { depth: 2, ms: 500, noise: 18 }, hard: { depth: 7, ms: 900 } };
 const BASE = '<path d="M9 40v-3.500h27V40z"/>', NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];

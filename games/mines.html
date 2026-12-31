@@ -2,9 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b7476">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Minesweeper</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #0b7476; --ink: #fff; --field: #064a4c; --field-ink: #fff; --pop: #ffd23f; --cell: 26px; }
 @media (pointer: coarse) { :root { --cell: 34px; } }
@@ -34,7 +41,7 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
 <script>
 const LEVELS = { easy: [9, 9, 10], medium: [16, 16, 40], hard: [30, 16, 99] }; // columns, rows, mines
 const FLAG = '<svg viewBox="0 0 20 20"><path d="M6 18V3l10 4.5L6 12" fill="#c4261d" stroke="#083f40" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';

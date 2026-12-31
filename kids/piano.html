@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a1e4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Little Piano</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #2a1e4a; --ink: #fff; --field: #fff; --field-ink: #1c1235; --pop: #ffd23f; }
+.keys { flex: 1; min-height: 0; max-height: 520px; width: 100%; display: flex; gap: 6px; } .keys button { flex: 1; min-width: 0; border: 0; border-radius: 10px 10px 22px 22px; background: var(--c); color: #1c1235; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 18px; font-size: min(34px, 7cqw); font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
+.keys button.on { filter: brightness(1.25); transform: translateY(5px); } .keys button.next { outline: 6px solid #fff; outline-offset: -10px; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const NOTES = [['C', 261.63, '#ff5a5f'], ['D', 293.66, '#ff9d1c'], ['E', 329.63, '#ffd91f'], ['F', 349.23, '#53cf6d'], ['G', 392, '#38c6d9'], ['A', 440, '#5b9bff'], ['B', 493.88, '#b184ff'], ['C', 523.25, '#ff8fc4']];
+const SONGS = { twinkle: ['Twinkle Twinkle', '0 0 4 4 5 5 4 3 3 2 2 1 1 0 4 4 3 3 2 2 1 4 4 3 3 2 2 1 0 0 4 4 5 5 4 3 3 2 2 1 1 0'], mary: ['Mary Had a Lamb', '2 1 0 1 2 2 2 1 1 1 2 4 4 2 1 0 1 2 2 2 2 1 1 2 1 0'], row: ['Row Your Boat', '0 0 0 1 2 2 1 2 3 4 7 7 7 4 4 4 2 2 2 0 0 0 4 3 2 1 0'] };
+let tune = [], at = 0;
+const ui = Kids.game({ title: 'Little Piano', intro: 'Play anything you like, or pick a song and follow the white outline.', tools: `<select aria-label="Song"><option value="">Free play</option>${Object.entries(SONGS).map(([k, [t]]) => `<option value="${k}">${t}</option>`).join('')}</select>`, start: load });
+ui.board.insertAdjacentHTML('afterbegin', `<div class="keys">${NOTES.map(([t, , c], i) => `<button type="button" style="--c:${c}" aria-label="${t}${i === 7 ? ' high' : ''}">${t}</button>`).join('')}</div>`); const keys = [...ui.$('.keys').children];
+function load() { const s = SONGS[ui.$('select').value]; tune = s ? s[1].split(' ').map(Number) : []; at = 0; mark(); }
+const mark = () => keys.forEach((k, i) => k.classList.toggle('next', tune[at] === i));
+function play(i) {
+  if (!ui.$('.overlay').hidden) return; const f = NOTES[i][1]; Arcade.beep(f, 700, { type: 'triangle', vol: 0.16 }); Arcade.beep(f * 2, 380, { type: 'sine', vol: 0.04 }); keys[i].classList.add('on'); setTimeout(() => keys[i].classList.remove('on'), 160);
+  if (tune[at] === i) { at++; keys.forEach(k => k.classList.remove('next')); if (at === tune.length) { tune = []; setTimeout(() => ui.star('Lovely playing!'), 600); setTimeout(load, 2600); } else setTimeout(mark, 90); }
+}
+const hit = e => { const i = keys.indexOf(document.elementFromPoint(e.clientX, e.clientY)?.closest('.keys button')); return i; }, fingers = {};
+ui.$('.keys').addEventListener('pointerdown', e => { const i = hit(e); if (i >= 0) { e.target.releasePointerCapture?.(e.pointerId); fingers[e.pointerId] = i; play(i); } });
+ui.$('.keys').addEventListener('pointermove', e => { if (!(e.pointerId in fingers)) return; const i = hit(e); if (i >= 0 && i !== fingers[e.pointerId]) { fingers[e.pointerId] = i; play(i); } });
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { delete fingers[e.pointerId]; });
+keys.forEach((k, i) => { k.onclick = e => { if (!e.detail) play(i); }; });
+addEventListener('keydown', e => { const n = /^Digit([1-8])$/.exec(e.code); if (n && !e.repeat) play(+n[1] - 1); }); ui.$('select').onchange = e => { e.target.blur(); if (ui.$('.overlay').hidden) load(); };
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f1ea">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Colours</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #f4f1ea; --ink: #26222e; --field: #fff; --field-ink: #26222e; --pop: #ff5a5f; --pop-ink: #111; }
+.ask { display: none; } .choices button { border-radius: 50% !important; } .choices button.yes { animation: jump .5s; box-shadow: 0 0 0 10px #fff, 0 0 0 16px #26222e; } .words { font-size: clamp(32px, 9cqh, 64px); }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const C = { red: '#e3242b', blue: '#1d6fe8', yellow: '#ffd91a', green: '#1fa24a', orange: '#ff8412', purple: '#8a3ffc', pink: '#ff7fbf', brown: '#85502a', black: '#1b1b1f', white: '#ffffff', grey: '#9a9da6' }; let last;
+Kids.quiz({
+  title: 'Colours', intro: 'Listen, then tap the right colour.',
+  round() {
+    let c; do c = Kids.any(Object.keys(C)); while (c === last); last = c;
+    return { words: `Find ${c}`, answer: c, praise: `Yes, ${c}!`, choices: Kids.mix([c, ...Kids.mix(Object.keys(C).filter(v => v !== c)).slice(0, 3)]).map(v => ({ html: '', value: v, style: `background:${C[v]};${v === 'white' ? 'border:4px solid #c9c4b8' : ''}`, say: `That is ${v}. Find ${c}` })) };
+  },
+});
+</script>
+</body>
+</html>

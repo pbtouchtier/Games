@@ -2,17 +2,25 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c9b8f5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
 <title>Bubbles</title>
-<link rel="stylesheet" href="../shared/arcade.css">
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
 <style>
 :root { --bg: #c9b8f5; --ink: #22124a; --field: #2a1a57; --field-ink: #fff; --pop: #ffd23f; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js"></script>
+<script src="../shared/arcade.js?v=3"></script>
 <script>
-const R = 20, COLS = 12, W = COLS * R * 2, ROW = R * Math.sqrt(3), H = 700, AIM = { x: W / 2, y: H - 46 }, LAST = 15;
+const R = 20, COLS = 12, W = COLS * R * 2, ROW = R * Math.sqrt(3), H = Arcade.fieldHeight(W, 700, 880), AIM = { x: W / 2, y: H - 46 };
+const LAST = Math.floor((H - 146) / ROW); // a bubble below this row ends the game
 const COLORS = ['#ff6b7d', '#ffd23f', '#5fd8a4', '#6db7ff', '#ffffff', '#ff9d4d'];
 // A different mark on each colour, so colour isn't the only way to tell them apart. Corner points around the middle.
 const MARKS = [null, [[0, -1], [0.95, 0.75], [-0.95, 0.75]], [[-0.75, -0.75], [0.75, -0.75], [0.75, 0.75], [-0.75, 0.75]], [[0, -1.1], [0.75, 0], [0, 1.1], [-0.75, 0]],

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff6df">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Kids Games</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; background: #fff6df; color: #2d1c05; font-family: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif; padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
+header, main { max-width: 1180px; margin: 0 auto; }
+header { display: flex; align-items: center; gap: 16px; }
+header a { width: 48px; height: 48px; border: 3px solid currentColor; border-radius: 50%; display: grid; place-items: center; color: inherit; text-decoration: none; font-size: 24px; line-height: 1; }
+h1 { margin: 0; font-size: clamp(30px, 5vw, 48px); line-height: 1.1; }
+h2 { margin: 26px 0 12px; font-size: 26px; line-height: 1.1; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.cards a { background: var(--bg); color: var(--ink, #fff); border-radius: 28px; min-height: 200px; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; text-decoration: none; transition: transform .2s; }
+.cards i { font-style: normal; font-size: 80px; line-height: 1.1; } .cards b { font-size: 22px; line-height: 1.15; }
+a:focus-visible { outline: 5px solid #2d1c05; outline-offset: 4px; }
+@media (hover: hover) { .cards a:hover { transform: scale(1.03); } }
+@media (max-width: 560px) { .cards { grid-template-columns: 1fr 1fr; gap: 12px; } .cards a { min-height: 150px; border-radius: 24px; } .cards i { font-size: 60px; } .cards b { font-size: 19px; } }
+@media (prefers-reduced-motion: reduce) { .cards a { transition: none; } }
+</style>
+</head>
+<body>
+<header><a href="../index.html" aria-label="All games">←</a><h1>Kids Games</h1></header>
+<main>
+<h2>ABC</h2>
+<div class="cards">
+  <a href="abc.html" style="--bg:#ffcf3f;--ink:#2d1c05"><i aria-hidden="true">🔤</i><b>ABC Cards</b></a>
+  <a href="find.html" style="--bg:#2f7fe0"><i aria-hidden="true">🔎</i><b>Find the Letter</b></a>
+  <a href="trace.html" style="--bg:#123f5c"><i aria-hidden="true">✏️</i><b>Trace It</b></a>
+  <a href="missing.html" style="--bg:#8b4fd6"><i aria-hidden="true">🧩</i><b>Missing Letter</b></a>
+  <a href="first.html" style="--bg:#17a673"><i aria-hidden="true">🍎</i><b>First Letter</b></a>
+  <a href="spell.html" style="--bg:#ff7a59;--ink:#2d1c05"><i aria-hidden="true">🐱</i><b>Spell It</b></a>
+</div>
+<h2>Numbers</h2>
+<div class="cards">
+  <a href="count.html" style="--bg:#ffb01f;--ink:#2d1c05"><i aria-hidden="true">🐞</i><b>Count</b></a>
+  <a href="add.html" style="--bg:#e2407c"><i aria-hidden="true">➕</i><b>Add Up</b></a>
+  <a href="more.html" style="--bg:#0e9aa7"><i aria-hidden="true">🐥</i><b>Which Has More?</b></a>
+  <a href="dots.html" style="--bg:#5a6ff0"><i aria-hidden="true">⭐</i><b>Join the Dots</b></a>
+</div>
+<h2>Play</h2>
+<div class="cards">
+  <a href="balloons.html" style="--bg:#6cc6f5;--ink:#2d1c05"><i aria-hidden="true">🎈</i><b>Balloon Pop</b></a>
+  <a href="shapes.html" style="--bg:#ffe8a3;--ink:#2d1c05"><i aria-hidden="true">🔷</i><b>Shape Match</b></a>
+  <a href="coloring.html" style="--bg:#b9e4c9;--ink:#2d1c05"><i aria-hidden="true">🎨</i><b>Colouring</b></a>
+  <a href="colours.html" style="--bg:#f4f1ea;--ink:#2d1c05"><i aria-hidden="true">🌈</i><b>Colours</b></a>
+  <a href="piano.html" style="--bg:#2a1e4a"><i aria-hidden="true">🎹</i><b>Little Piano</b></a>
+</div>
+</main>
+</body>
+</html>

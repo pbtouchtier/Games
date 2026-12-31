@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#123f5c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Trace It</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #123f5c; --ink: #fff; --field: #fff; --field-ink: #0b2436; --pop: #ffd23f; }
+.sheet { flex: 1; min-height: 0; width: 100%; max-width: 640px; background: #fff; border-radius: 30px; touch-action: none; cursor: pointer; }
+.sheet path { fill: none; stroke-linecap: round; stroke-linejoin: round; } .guide { stroke: #d5dfe8; stroke-width: 15; } .mid { stroke: #8ea3b5; stroke-width: 1.2; stroke-dasharray: 2 4; } .done { stroke: #19b27b; stroke-width: 15; }
+.arrows { display: flex; gap: 14px; } .arrows button { min-width: 84px; height: 56px; border: 0; border-radius: 28px; background: #ffd23f; color: #111; font-size: 24px; font-weight: 700; touch-action: manipulation; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+// Pen strokes for each letter and number, in the order they are written, on a 100 by 100 sheet.
+const O = 'M50 10A34 40 0 1 0 50.1 10';
+const STROKES = {
+  A: ['M50 10L20 90', 'M50 10L80 90', 'M32 60H68'], B: ['M28 10V90', 'M28 10H52A20 20 0 0 1 52 50H28', 'M28 50H56A20 20 0 0 1 56 90H28'], C: ['M78 26A36 40 0 1 0 78 74'], D: ['M28 10V90', 'M28 10H42A36 40 0 0 1 42 90H28'],
+  E: ['M30 10V90', 'M30 10H74', 'M30 50H66', 'M30 90H74'], F: ['M30 10V90', 'M30 10H74', 'M30 50H66'], G: ['M78 26A36 40 0 1 0 82 60', 'M56 58H82'], H: ['M24 10V90', 'M76 10V90', 'M24 50H76'], I: ['M50 10V90'], J: ['M64 10V66A20 24 0 0 1 24 70'],
+  K: ['M30 10V90', 'M74 10L30 54', 'M44 41L76 90'], L: ['M30 10V90H74'], M: ['M22 90V10L50 62L78 10V90'], N: ['M26 90V10L74 90V10'], O: [O], P: ['M30 10V90', 'M30 10H52A20 22 0 0 1 52 54H30'], Q: [O, 'M60 66L82 92'],
+  R: ['M30 10V90', 'M30 10H52A20 22 0 0 1 52 54H30', 'M50 54L76 90'], S: ['M74 24C66 4 28 6 28 30C28 54 76 46 76 70C76 96 32 96 24 74'], T: ['M50 10V90', 'M20 10H80'], U: ['M24 10V58A26 32 0 0 0 76 58V10'], V: ['M20 10L50 90L80 10'], W: ['M14 10L32 90L50 30L68 90L86 10'],
+  X: ['M24 10L76 90', 'M76 10L24 90'], Y: ['M22 10L50 50', 'M78 10L50 50', 'M50 50V90'], Z: ['M24 10H76L24 90H76'],
+  0: ['M50 10A28 40 0 1 0 50.1 10'], 1: ['M34 26L52 10V90'], 2: ['M26 30C28 2 74 4 74 32C74 52 40 70 26 90H76'], 3: ['M28 18C44 2 74 10 72 30C70 46 56 48 46 48C60 48 78 54 76 70C74 94 38 96 24 78'], 4: ['M60 10L20 64H82', 'M62 40V90'], 5: ['M34 10V46C52 34 78 44 76 66C74 92 40 96 24 78', 'M34 10H72'],
+  6: ['M68 12C40 20 24 46 26 68C28 96 74 96 74 68C74 44 36 42 27 64'], 7: ['M24 10H76L42 90'], 8: ['M50 48C22 40 24 10 50 10C76 10 78 40 50 48C20 56 20 90 50 90C80 90 80 56 50 48'], 9: ['M72 32C70 4 28 4 28 32C28 58 70 56 72 32C74 58 68 80 54 90'],
+};
+const SETS = { ABC: Kids.LETTERS, 123: [...'0123456789'] };
+const ui = Kids.game({ title: 'Trace It', intro: 'Put your finger on the yellow dot and follow the line.', tools: '<select aria-label="What to trace"><option>ABC</option><option>123</option></select>', start() { load(0); } });
+ui.board.insertAdjacentHTML('afterbegin', '<svg class="sheet" viewBox="0 0 100 100"></svg><div class="arrows"><button type="button" aria-label="Back one">←</button><button type="button" aria-label="Next one">→</button></div>');
+const svg = ui.$('.sheet'), picker = ui.$('select'); let now = 0, paths, points, stroke, at, down = false, turn = 0;
+const set = () => SETS[picker.value], spoken = c => /\d/.test(c) ? Kids.NAMES[c] : c;
+function load(i) {
+  turn++; now = (i + set().length) % set().length; const c = set()[now]; stroke = 0; at = 0; svg.setAttribute('aria-label', `Trace ${c}`);
+  svg.innerHTML = STROKES[c].map(d => `<path class="guide" d="${d}"/>`).join('') + STROKES[c].map(d => `<path class="done" d="${d}"/>`).join('') + STROKES[c].map(d => `<path class="mid" d="${d}"/>`).join('') + '<circle id="dot" r="6.500" fill="#ffc21a" stroke="#0b2436" stroke-width="1.500"/><path id="way" d="M-2.500-3L2-0L-2.500 3" stroke="#0b2436" stroke-width="1.800"/>';
+  paths = [...svg.querySelectorAll('.done')]; points = paths.map(p => { const len = p.getTotalLength(), n = Math.ceil(len / 3); return Array.from({ length: n + 1 }, (_, k) => { const q = p.getPointAtLength(len * k / n); return [q.x, q.y, len * k / n]; }); });
+  draw(); Kids.say(spoken(c));
+}
+function draw() {
+  paths.forEach((p, i) => { const len = p.getTotalLength(), got = i < stroke ? len : i === stroke ? points[i][at][2] : 0; p.style.strokeDasharray = `${got} ${len + 30}`; p.style.visibility = got ? '' : 'hidden'; });
+  const on = stroke < paths.length, dot = svg.querySelector('#dot'), way = svg.querySelector('#way'); dot.style.display = way.style.display = on ? '' : 'none'; if (!on) return;
+  const l = points[stroke], [x, y] = l[at], b = l[Math.min(at + 2, l.length - 1)], a = l[Math.max(0, Math.min(at, l.length - 3))]; dot.setAttribute('cx', x); dot.setAttribute('cy', y);
+  way.setAttribute('transform', `translate(${x} ${y}) rotate(${Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI})`);
+}
+function follow(e) {
+  if (!down || stroke >= paths.length) return; const m = svg.getScreenCTM(), x = (e.clientX - m.e) / m.a, y = (e.clientY - m.f) / m.d, l = points[stroke]; let moved = false;
+  // Only the next few points count, so the pen has to go along the line and can't skip across a letter.
+  for (;;) { let k = 0; for (let j = 1; j <= 4 && at + j < l.length; j++) if (Math.hypot(l[at + j][0] - x, l[at + j][1] - y) < 9) k = j; if (!k) break; at += k; moved = true; }
+  if (at >= l.length - 1) {
+    stroke++; at = 0; down = stroke < paths.length && Math.hypot(points[stroke][0][0] - x, points[stroke][0][1] - y) < 12; Arcade.beep(500, 90, { type: 'triangle', vol: 0.06 });
+    if (stroke === paths.length) { const c = set()[now], id = turn; ui.star(/\d/.test(c) ? `${Kids.NAMES[c]}! Well done!` : `${c}! Well done!`); setTimeout(() => { if (id === turn) load(now + 1); }, 1900); }
+  }
+  if (moved) draw();
+}
+svg.onpointerdown = e => { svg.setPointerCapture(e.pointerId); down = true; follow(e); }; svg.onpointermove = follow; svg.onpointerup = svg.onpointercancel = () => { down = false; };
+const [back, on] = ui.board.querySelectorAll('.arrows button'); back.onclick = () => load(now - 1); on.onclick = () => load(now + 1);
+picker.onchange = () => { picker.blur(); if (ui.$('.overlay').hidden) load(0); };
+</script>
+</body>
+</html>

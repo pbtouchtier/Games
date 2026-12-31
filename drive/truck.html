@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2a4d8f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Truck Haul</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #2a4d8f; --ink: #fff; --field: #0e1c38; --field-ink: #fff; --pop: #ffb01f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+const { W, H, any, SEG } = Road, TRUCK = { max: 7600, gas: 1700, brake: 3600, coast: 500, turn: 1.3, quick: 5, pull: 0.16, rough: 4500 }, COLORS = ['#e8433f', '#ffb01f', '#22b573', '#f4f4f8'], CRATES = 8;
+let road, me, cars, load, sway, swing, trip, left, score, note, goal, lost, bump, arrived;
+function haul() { // a new trip: longer and twistier each time
+  road = Road.create({ ...Road.THEMES[trip % 2 ? 'country' : 'desert'] }); road.stretch(50); road.wander(420 + trip * 70, 3.6 + trip * 0.7, 1.3); goal = road.segs.length * SEG; road.put(goal, 0, 'arch', { text: 'DEPOT', c: '#1a56b8' }); road.stretch(180);
+  road.dress(4, road.segs.length, trip % 2 ? [['pine'], ['pine', { c: '#2c8a5c' }], ['rock'], ['bush']] : [['cactus'], ['rock'], ['rock']]); cars = [];
+  for (let i = 0; i < road.segs.length; i++) { const c = road.segs[i].curve; if (Math.abs(c) > 2.6 && i % 5 === 0) road.put(i * SEG, c > 0 ? -1.25 : 1.25, 'arrow', { dir: Math.sign(c) }); }
+  for (let i = 70; i < goal / SEG; i += 30 - Math.min(12, trip * 2)) if (Math.random() < 0.55) cars.push({ z: i * SEG, x: any([-0.6, 0, 0.6]), v: 3000 + Math.random() * 1800, kind: any(['car', 'van', 'car']), c: any(COLORS) }); else road.put(i * SEG, any([-0.6, 0, 0.6]), 'hole', { bad: true });
+  me = { z: 1200, x: 0, v: 0, steer: 0 }; load = CRATES; sway = swing = 0; lost = []; bump = 0; arrived = 0; left = Math.round(goal / 5200) + 22; note = { text: `Trip ${trip}: ${load} crates to the depot`, left: 2.8 }; hud();
+}
+function drop(why) { load--; lost.push({ kind: 'parcel', z: me.z - 100, x: me.x + Math.sign(sway || 1) * 0.25, up: 3, side: Math.sign(sway || 1), v: me.v * 0.6 }); sway *= 0.35; swing *= -0.2; note = { text: why, left: 1.1 }; Arcade.beep(260, 220, { to: 80, type: 'sawtooth', vol: 0.06 }); hud(); if (!load) end('Empty truck', 'Every crate fell off.'); }
+function end(title, text) { const top = Arcade.best('truck', score); game.over(title, `${text} ${score} points over ${trip - 1} finished trip${trip === 2 ? '' : 's'}${score && score === top ? ', your best yet' : ''}.`); }
+const game = Arcade.canvasGame({
+  id: 'truck', title: 'Truck Haul', width: W, height: H, home: '../index.html#drive', stats: { trip: 'Trip', load: 'Crates', time: 'Time', score: 'Score' }, intro: 'Get the crates to the depot. Slow down for bends and potholes, or the load will tip off.',
+  hint: '← → to steer, ↑ to go, ↓ to brake. P to pause.', touchHint: 'Go and Brake are pedals. Slow down before the bends.', keys: Road.KEYS, pad: [...Road.PAD.steer, Road.PAD.brake, Road.PAD.go], reset() { trip = 1; score = 0; haul(); },
+  update(dt) {
+    note.left -= dt; const c = Road.input(game.held); if (arrived > 0) { me.v *= Math.exp(-2 * dt); me.z += me.v * dt; if ((arrived -= dt) <= 0) { trip++; haul(); } return; }
+    left -= dt; if (bump > 0) bump -= dt; road.drive(me, dt, c, TRUCK); const k = me.v / TRUCK.max;
+    // The load swings outwards in bends and when steering, like a weight on a spring.
+    const push = -road.at(me.z).curve * k * k * 5.2 - me.steer * k * k * 6.5; swing += (push - sway * 15 - swing * 2.4) * dt; sway += swing * dt; if (Math.abs(sway) > 1) drop('A crate fell off!'); if (game.state !== 'playing') return;
+    for (const t of road.at(me.z).things) if (t.bad && road.touching(me, t, 330, 200)) { t.bad = false; if (me.v > 3600) { swing += any([-1, 1]) * 5.5 * k; if (me.v > 5600) drop('Pothole! A crate bounced off'); else note = { text: 'Pothole!', left: 0.8 }; } } if (game.state !== 'playing') return;
+    for (const o of cars) { o.z += o.v * dt; if (bump <= 0 && me.v > o.v && road.touching(me, o, 440, 430)) { me.v = o.v * 0.4; me.z = o.z - 450; bump = 1; drop('Bump! A crate fell off'); if (game.state !== 'playing') return; } } cars = cars.filter(o => o.z > me.z - 2500);
+    for (const p of lost) { p.v *= Math.exp(-1.5 * dt); p.z += p.v * dt; p.up = Math.max(0, p.up - 6 * dt); p.x += p.side * dt * 0.5; p.lean = (p.lean || 0) + dt * 5; } lost = lost.filter(p => p.z > me.z - 1500);
+    if (me.z >= goal) { const extra = Math.round(left) * 5, v = load * 100 + extra; score += v; arrived = 2.4; note = { text: `${load} crates delivered! +${v}`, left: 2.4 }; Arcade.beep(520, 400, { to: 1040, type: 'triangle', vol: 0.09 }); }
+    else if (left <= 0) end('Too late', 'The depot has closed.'); hud();
+  },
+  draw(ctx) {
+    road.draw(ctx, me, [...cars, ...lost], { kind: 'truck', crates: load, sway, lean: me.steer * 0.03, brake: Road.input(game.held).brake }); Road.dial(ctx, me.v / 84); if (game.state !== 'playing') return;
+    Road.box(ctx, 14, H - 74, 220, 58, 16, '#15171ccc'); Road.text(ctx, 'Load', 124, H - 60, 15, '#c9cfdb'); Road.box(ctx, 34, H - 44, 180, 14, 7, '#ffffff30'); for (const x of [34, 190]) Road.box(ctx, x, H - 44, 24, 14, 7, '#ff5a4f'); Road.ball(ctx, 124 + Road.clamp(sway, -1, 1) * 80, H - 37, 11, Math.abs(sway) > 0.7 ? '#ff7a6b' : '#ffd23f'); Road.banner(ctx, note);
+  },
+});
+function hud() { game.ui.stat('trip', trip); game.ui.stat('load', `${load}/${CRATES}`); game.ui.stat('time', Math.max(0, Math.ceil(left))); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

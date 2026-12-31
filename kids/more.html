@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e9aa7">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Which Has More?</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #0e9aa7; --ink: #fff; --field: #fff; --field-ink: #03363b; --pop: #ffd23f; }
+.choices { flex: 1; min-height: 0; align-items: stretch; width: 100%; flex-wrap: nowrap; } .choices button { flex: 1; height: auto; max-width: 440px; border-radius: 32px; font-size: min(12cqw, 10cqh, 70px); line-height: 1.15; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: .1em; padding: .3em; }
+.choices span { width: 1.35em; }
+.ask { display: none; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const THINGS = [...'🍎🐟🌼🐥🍓🚗🐞🍪🦋🐢'];
+Kids.quiz({
+  title: 'Which Has More?', intro: 'Tap the side that has more. Listen carefully: sometimes it’s fewer!',
+  round() {
+    const a = 1 + Math.floor(Math.random() * 9); let b; do b = 1 + Math.floor(Math.random() * 9); while (b === a || Math.abs(a - b) > 5);
+    const more = Math.random() < 0.7, n = more ? Math.max(a, b) : Math.min(a, b), t = Kids.any(THINGS);
+    return { words: more ? 'Which has more?' : 'Which has fewer?', answer: n, praise: `${Kids.NAMES[n]} is ${more ? 'more' : 'fewer'} than ${Kids.NAMES[a + b - n]}!`, choices: [a, b].map(v => ({ html: `<span>${t}</span>`.repeat(v), value: v, label: Kids.NAMES[v] })) };
+  },
+});
+</script>
+</body>
+</html>

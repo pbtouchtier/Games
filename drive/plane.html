@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3b82d6">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Pilot</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<style>
+:root { --bg: #3b82d6; --ink: #fff; --field: #0c2547; --field-ink: #fff; --pop: #ffd23f; --pop-ink: #111; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/road.js?v=3"></script>
+<script>
+// Metres: x across, y up, z ahead. The runway you leave from is centred on x = 0 and ends at z = 900.
+const { W, H, any, clamp } = Road, SKY = H * 0.42, FOCAL = Math.max(W, H * 0.8) * 0.62, RUN = 900, BACK = 26, FAR = 2600, LAND = 1100, CRUISE = 62;
+let me, rings, bits, home, flight, score, note, streak, clock, phase, spin, shards;
+function plan() { // a flight: rings to fly through, then a runway to land on
+  rings = []; bits = []; let z = 1700, x = 0, y = 90; const swing = 70 + flight * 22, n = 8 + flight * 2;
+  for (let i = 0; i < n; i++) { rings.push({ x, y, z, r: Math.max(15, 24 - flight * 2) }); z += 330 + Math.random() * 90; x = clamp(x + (Math.random() * 2 - 1) * swing * 1.5, -260, 260); y = clamp(y + (Math.random() * 2 - 1) * swing, 50, 230); }
+  home = { z: z + 900, x: clamp(x, -120, 120) };
+  for (let k = 0; k < (home.z + 3000) / 26; k++) { const bx = (Math.random() * 2 - 1) * 900, bz = k * 26 + Math.random() * 20, clear = (Math.abs(bx) < 60 && bz < RUN + 500) || (Math.abs(bx - home.x) < 60 && bz > home.z - 500); if (!clear) bits.push({ x: bx, z: bz, kind: any(['tree', 'pine', 'tree', 'bush', 'house', 'tower']), h: 10 + Math.random() * 14, c: undefined, r: any(['#b5482f', '#3b6fb0']) }); }
+  me = { x: 0, y: 0, z: 60, v: 0, roll: 0, climb: 0 }; phase = 'ground'; note = { text: `Flight ${flight}: speed up, then climb`, left: 3 }; hud();
+}
+const game = Arcade.canvasGame({
+  id: 'plane', title: 'Pilot', width: W, height: H, home: '../index.html#drive', stats: { flight: 'Flight', rings: 'Rings', score: 'Score', best: 'Best' }, intro: 'Take off, fly through the rings, then touch down gently on the runway at the end.',
+  hint: '← → to bank, ↑ to climb, ↓ to dive. P to pause.', touchHint: 'Hold ▲ to climb and ▼ to dive. Land gently at the end.', keys: Road.KEYS, pad: [['←', 'ArrowLeft', 'Bank left'], ['→', 'ArrowRight', 'Bank right'], ['▼', 'ArrowDown', 'Dive'], ['▲', 'ArrowUp', 'Climb']],
+  reset() { flight = 1; score = 0; streak = 0; clock = 0; spin = 0; shards = []; plan(); game.ui.stat('best', Arcade.best('plane') || 0); },
+  update(dt) {
+    clock += dt; note.left -= dt; const c = Road.input(game.held), ease = Math.min(1, dt * 2.6); spin += dt * 30;
+    if (phase === 'down') { for (const s of shards) { s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 500 * dt; } if ((me.wait -= dt) <= 0) finish(); return; }
+    if (phase === 'rolling') { me.v = Math.max(0, me.v - 26 * dt); me.z += me.v * dt; me.roll *= 1 - ease; if (me.v < 1) { flight++; plan(); } return; }
+    if (phase === 'ground') {
+      me.v = Math.min(CRUISE, me.v + 11 * dt); me.x = clamp(me.x + ((c.right ? 1 : 0) - (c.left ? 1 : 0)) * 9 * dt, -14, 14); me.z += me.v * dt;
+      if (me.v > 42 && c.gas) { phase = 'air'; me.climb = 0.3; note = { text: 'Up we go!', left: 1.4 }; Arcade.beep(260, 500, { to: 620, type: 'triangle', vol: 0.06 }); } else if (me.v > 42 && note.left < 0) note = { text: phoneText('Hold ▲ to climb', 'Hold ↑ to climb'), left: 0.5 };
+      if (me.z > RUN + 20 && phase === 'ground') crash('You ran out of runway'); return;
+    }
+    me.roll += ((c.right ? 1 : 0) - (c.left ? 1 : 0) - me.roll) * ease; me.climb += ((c.gas ? 1 : 0) - (c.brake ? 1 : 0) - me.climb) * ease;
+    me.x = clamp(me.x + me.roll * 62 * dt, -420, 420); me.y = Math.min(300, me.y + me.climb * 40 * dt); me.v += (CRUISE + flight * 3 - me.climb * 6 - me.v) * dt; const was = me.z; me.z += me.v * dt;
+    for (const r of rings) if (was < r.z && me.z >= r.z) {
+      r.done = true; if (Math.hypot(me.x - r.x, me.y + 1 - r.y) < r.r) { r.got = true; streak++; const v = 100 + Math.min(streak - 1, 10) * 20; score += v; note = { text: `+${v}`, left: 0.7 }; Arcade.beep(480 + streak * 35, 160, { to: 760 + streak * 35, type: 'triangle', vol: 0.08 }); } else { streak = 0; note = { text: 'Missed', left: 0.6 }; Arcade.beep(220, 90, { vol: 0.03 }); }
+      if (rings.every(q => q.done)) note = { text: 'Now land on the runway ahead', left: 3 }; hud();
+    }
+    if (me.z > home.z - 20 && me.z < home.z + LAND && me.y > 0 && note.left < 0) note = { text: me.y > 18 ? 'Lower…' : 'Gently now', left: 0.3 };
+    if (me.y <= 0) {
+      me.y = 0; const sink = -me.climb * 40, on = Math.abs(me.x - home.x) < 24 && me.z > home.z && me.z < home.z + LAND - 60;
+      if (on && sink < 31) { const v = sink < 14 ? 500 : sink < 23 ? 300 : 150; score += v; phase = 'rolling'; me.climb = 0; note = { text: `${v === 500 ? 'Perfect landing!' : v === 300 ? 'Good landing!' : 'Bumpy, but down.'} +${v}`, left: 2.6 }; hud(); Arcade.beep(520, 400, { to: 1040, type: 'triangle', vol: 0.08 }); }
+      else crash(on ? 'You came down too hard' : 'You missed the runway');
+    } else if (me.z > home.z + LAND) crash('You flew past the runway', true);
+  },
+  draw(ctx) {
+    const cam = { x: me.x * 1, y: me.y + 7.5, z: me.z - BACK }, tilt = -me.roll * 0.28, level = SKY + me.climb * 26, at = (x, y, z) => { const d = Math.max(4, z - cam.z), s = FOCAL / d; return [(x - cam.x) * s, (cam.y - y) * s, s]; };
+    ctx.fillStyle = '#9ad6f7'; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.translate(W / 2, level); ctx.rotate(tilt); const R = W + H;
+    ctx.fillStyle = '#ffffffc0'; for (let i = 0; i < 7; i++) { const x = ((i * 337 - me.x * 0.5) % (W * 1.6) + W * 1.6) % (W * 1.6) - W * 0.8, y = -60 - (i * 71) % 190; for (const [a, b, r] of [[-26, 2, 17], [0, -7, 25], [28, 2, 18]]) { ctx.beginPath(); ctx.arc(x + a, y + b, r, 0, 7); ctx.fill(); } }
+    ctx.fillStyle = '#6fa8a0'; ctx.beginPath(); ctx.moveTo(-R, 4); for (let i = -12; i <= 12; i++) ctx.lineTo(i * 90 - me.x * 0.15 % 90, i % 2 ? -34 - (i * i * 7) % 30 : -6); ctx.lineTo(R, 4); ctx.fill();
+    ctx.fillStyle = '#79bd68'; ctx.fillRect(-R, 0, R * 2, R); const band = 70; // stripes on the ground show how fast you're going
+    for (let k = Math.floor((cam.z + FAR) / band); k * band > cam.z - band; k--) if (k % 2) { const a = at(0, 0, k * band)[1], b = at(0, 0, Math.max(cam.z + 4, (k + 1) * band))[1]; ctx.fillStyle = '#6fb25f'; ctx.fillRect(-R, b, R * 2, Math.min(R, a) - b); }
+    const flat = (x, z0, z1, w, color) => { z0 = Math.max(z0, cam.z + 5); z1 = Math.min(z1, cam.z + FAR); if (z1 <= z0) return; const [a, b, s] = at(x, 0, z0), [p, q, t] = at(x, 0, z1); Road.poly(ctx, color, a - w * s, b, a + w * s, b, p + w * t, q, p - w * t, q); };
+    for (const [x, z, len] of [[0, 0, RUN], [home.x, home.z, LAND]]) { flat(x, z, z + len, 22, '#565b69'); for (let k = z + 30; k < z + len; k += 70) flat(x, k, k + 34, 0.8, '#fff'); for (const o of [-12, -6, 6, 12]) flat(x + o, z + 8, z + 34, 1.4, '#fff'); }
+    if (me.y > 0) { const [x, y, s] = at(me.x, 0, me.z); Road.ball(ctx, x, y, 5 * s, '#0000002e', 1.1 * s); }
+    const list = [...bits.filter(b => b.z > cam.z + 14 && b.z < cam.z + FAR * 0.7).map(b => [b.z, b]), ...rings.filter(r => r.z > cam.z + 6 && r.z < cam.z + FAR).map(r => [r.z, r])].sort((a, b) => b[0] - a[0]); let plane = false; const nextRing = rings.find(r => !r.done);
+    for (const [z, t] of list) {
+      if (!plane && z < me.z) { body(ctx, at, tilt); plane = true; }
+      if (t.kind) { const [x, y, s] = at(t.x, 0, t.z), u = s * 1.5; if (u < 0.18 || Math.abs(x) > R) continue; ctx.save(); ctx.translate(x, y); ctx.scale(u, u); Road.Art[t.kind](ctx, t.kind === 'house' ? { r: t.r } : t.kind === 'tower' ? { h: t.h } : {}); ctx.restore(); }
+      else { const [x, y, s] = at(t.x, t.y, t.z); ctx.strokeStyle = t.got ? '#2fe06f' : t.done ? '#ffffff80' : t === nextRing ? '#ffd23f' : '#ff8a3d'; ctx.lineWidth = Math.max(2, 2.6 * s); ctx.beginPath(); ctx.arc(x, y, t.r * s, 0, 7); ctx.stroke(); }
+    }
+    if (!plane) body(ctx, at, tilt); ctx.restore(); for (const s of shards) { ctx.fillStyle = s.c; ctx.fillRect(s.x - 6, s.y - 6, 12, 12); }
+    if (game.state === 'ready') return; Road.box(ctx, W - 126, H - 74, 112, 58, 16, '#15171ccc'); Road.text(ctx, `${Math.round(me.y)} m`, W - 70, H - 44, 26, '#fff');
+    const goal = nextRing || (phase === 'air' ? home : null); if (goal && phase === 'air') { const dx = goal.x - me.x, dy = (goal.y ?? 0) - me.y; Road.box(ctx, 14, H - 74, 176, 58, 16, '#15171ccc'); Road.text(ctx, `${Math.abs(dx) < 12 ? '•' : dx < 0 ? '←' : '→'} ${Math.abs(dy) < 10 ? '•' : dy > 0 ? '↑' : '↓'}  ${Math.max(0, Math.round(goal.z - me.z))} m`, 102, H - 44, 23, '#ffd23f'); } if (game.state === 'playing') Road.banner(ctx, note);
+  },
+});
+const phoneText = (a, b) => matchMedia('(pointer: coarse)').matches ? a : b;
+function body(ctx, at, tilt) {
+  if (phase === 'down') return; const [x, y, s] = at(me.x, me.y + 1.6, me.z); ctx.save(); ctx.translate(x, y); ctx.rotate(-tilt + me.roll * 0.5); ctx.scale(s, s);
+  if (me.y < 25) { Road.box(ctx, -1.7, 0.4, 0.5, 1.3, 0.2, '#30343f'); Road.box(ctx, 1.2, 0.4, 0.5, 1.3, 0.2, '#30343f'); }
+  Road.box(ctx, -6.4, -0.5, 12.8, 0.55, 0.25, '#f4f4f8'); Road.box(ctx, -6.4, -0.5, 1.6, 0.55, 0.25, '#e8433f'); Road.box(ctx, 4.8, -0.5, 1.6, 0.55, 0.25, '#e8433f'); Road.ball(ctx, 0, -0.1, 1.15, '#f4f4f8'); Road.ball(ctx, 0, -0.1, 0.7, '#d5d9e4'); Road.box(ctx, -2.2, -0.75, 4.4, 0.34, 0.15, '#e8433f'); Road.box(ctx, -0.17, -2.6, 0.34, 2.2, 0.15, '#e8433f');
+  for (const p of [-3, 3]) { Road.ball(ctx, p, 0.1, 0.55, '#8d95a8'); } ctx.restore();
+}
+function crash(why, soft) { phase = 'down'; me.why = why; me.wait = soft ? 0.1 : 1.1; if (!soft) { Arcade.beep(220, 600, { to: 40, type: 'sawtooth', vol: 0.07 }); shards = Array.from({ length: 24 }, () => ({ x: W / 2, y: H * 0.66, vx: (Math.random() - 0.5) * 520, vy: -Math.random() * 420, c: any(['#f4f4f8', '#e8433f', '#8d95a8', '#ffb01f']) })); } }
+function finish() { const top = Arcade.best('plane', score); game.ui.stat('best', top); game.over(me.why, `You landed ${flight - 1} flight${flight === 2 ? '' : 's'} and scored ${score}${score && score === top ? ', your best yet' : ''}.`); }
+function hud() { game.ui.stat('flight', flight); game.ui.stat('rings', `${rings.filter(r => r.got).length}/${rings.length}`); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

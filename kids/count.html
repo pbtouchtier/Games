@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb01f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<title>Count</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/kids.css?v=3">
+<style>
+:root { --bg: #ffb01f; --ink: #3a2100; --field: #fff; --field-ink: #3a2100; --pop: #1b66d1; --pop-ink: #fff; }
+.things button { border: 0; background: none; padding: 0; font-size: 1em; line-height: 1.1; touch-action: manipulation; } .things button.on { transform: scale(1.12) rotate(-6deg); filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 3px #1b66d1); }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/kids.js?v=3"></script>
+<script>
+const THINGS = [...'🍎🐟🌼🐥🍓🚗🐞🍪🦋🐢🎈🍌']; let last, tapped;
+const ui = Kids.quiz({
+  title: 'Count', intro: 'Tap each one to count out loud, then pick the number.',
+  tools: '<select aria-label="Count up to"><option value="5">Up to 5</option><option value="10">Up to 10</option></select>',
+  round() {
+    const top = +document.querySelector('select').value; let n; do n = 1 + Math.floor(Math.random() * top); while (n === last); last = n; tapped = 0;
+    const near = Kids.mix(Array.from({ length: top }, (_, i) => i + 1).filter(v => v !== n && Math.abs(v - n) <= 4)).slice(0, 2), t = Kids.any(THINGS);
+    return { ask: `<div class="things">${`<button type="button" aria-label="Count this one">${t}</button>`.repeat(n)}</div>`, words: 'How many?', answer: n, praise: `${Kids.NAMES[n]}!`, choices: [n, ...near].sort((a, b) => a - b).map(v => ({ html: v, value: v, label: Kids.NAMES[v], say: `That is ${Kids.NAMES[v]}. Count again` })) };
+  },
+});
+ui.board.addEventListener('click', e => { const b = e.target.closest('.things button'); if (!b || b.classList.contains('on')) return; b.classList.add('on'); tapped++; Arcade.beep(300 + tapped * 40, 90, { type: 'triangle', vol: 0.06 }); Kids.say(Kids.NAMES[tapped]); });
+</script>
+</body>
+</html>
