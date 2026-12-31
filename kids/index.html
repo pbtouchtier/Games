@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#fff6df">
+<meta name="theme-color" content="#8bdaf8">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Small Games">
@@ -13,23 +13,48 @@
 <title>Kids Games</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; }
-body { margin: 0; min-height: 100dvh; background: #fff6df; color: #2d1c05; font-family: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif; padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); }
-header, main { max-width: 1180px; margin: 0 auto; }
-header { display: flex; align-items: center; gap: 16px; }
-header a { width: 48px; height: 48px; border: 3px solid currentColor; border-radius: 50%; display: grid; place-items: center; color: inherit; text-decoration: none; font-size: 24px; line-height: 1; }
-h1 { margin: 0; font-size: clamp(30px, 5vw, 48px); line-height: 1.1; }
+body { margin: 0; min-height: 100dvh; background: #fff6df; color: #2d1c05; font-family: Futura, "Century Gothic", "Avenir Next", "Trebuchet MS", sans-serif; padding-bottom: max(28px, env(safe-area-inset-bottom)); }
+main { max-width: 1220px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); }
+header { position: relative; overflow: hidden; height: clamp(250px, 40svh, 340px); background: #8bdaf8; }
+header::after { content: ""; position: absolute; inset: auto 0 0; height: 46px; background: #7ccb63; }
+.round { position: absolute; z-index: 4; top: max(14px, env(safe-area-inset-top)); width: 52px; height: 52px; padding: 0; border: 3px solid #2d1c05; border-radius: 50%; background: #fff6df; display: grid; place-items: center; color: #2d1c05; text-decoration: none; font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.home { left: max(16px, env(safe-area-inset-left)); } #still { right: max(16px, env(safe-area-inset-right)); }
+#still svg { width: 20px; height: 20px; fill: currentColor; } #still .go, #still[aria-pressed="true"] .stop { display: none; } #still[aria-pressed="true"] .go { display: block; }
+h1 { position: absolute; z-index: 2; inset: 22% 0 auto; margin: 0; display: flex; justify-content: center; gap: .28em; font-size: clamp(50px, 11vw, 118px); line-height: 1; }
+h1 > span { display: flex; } h1 i { font-style: normal; color: var(--c); -webkit-text-stroke: .13em #fff; paint-order: stroke fill; animation: drop .8s calc(var(--i) * .08s) cubic-bezier(.3, 1.5, .5, 1) backwards, jig 4.8s calc(1.4s + var(--i) * .13s) infinite; }
+@keyframes drop { from { transform: translateY(-300px); } } @keyframes jig { 0%, 16%, 100% { transform: none; } 6% { transform: translateY(-.17em) rotate(-5deg); } 11% { transform: translateY(0) scale(1.05, .93); } }
+.cloud { position: absolute; width: 130px; height: 38px; border-radius: 30px; background: #fff; animation: drift var(--t) linear var(--s) infinite; } .cloud::before { content: ""; position: absolute; left: 28px; top: -28px; width: 62px; height: 62px; border-radius: 50%; background: inherit; }
+@keyframes drift { from { transform: translateX(-160px); } to { transform: translateX(100vw); } }
+.walk { position: absolute; z-index: 3; bottom: 12px; left: 0; padding: 4px; border: 0; background: none; font-size: 58px; line-height: 1; cursor: pointer; touch-action: manipulation; animation: walk 26s linear var(--s) infinite; }
+.walk b { display: block; font-weight: 400; transform: scaleX(-1); } .walk i { display: block; font-style: normal; transform-origin: 50% 100%; animation: step .5s infinite alternate ease-in-out; }
+@keyframes walk { from { transform: translateX(-90px); } to { transform: translateX(calc(100vw + 90px)); } } @keyframes step { from { transform: rotate(-7deg); } to { transform: rotate(7deg) translateY(-5px); } }
+.play i { animation: show 1.2s ease-in-out; } @keyframes show { 20% { transform: translateY(-16px) rotate(-10deg) scale(1.12); } 42% { transform: scale(1.14, .86); } 62% { transform: translateY(-9px) rotate(9deg); } 82% { transform: scale(1.05, .95); } }
+.still *, .still *::after { animation: none !important; } .still .walk { left: var(--rest); }
 h2 { margin: 26px 0 12px; font-size: 26px; line-height: 1.1; }
-.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .cards a { background: var(--bg); color: var(--ink, #fff); border-radius: 28px; min-height: 200px; padding: 18px 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; text-decoration: none; transition: transform .2s; }
-.cards i { font-style: normal; font-size: 80px; line-height: 1.1; } .cards b { font-size: 22px; line-height: 1.15; }
+.cards i { display: block; font-style: normal; font-size: 80px; line-height: 1.1; } .cards b { font-size: 22px; line-height: 1.15; }
 a:focus-visible { outline: 5px solid #2d1c05; outline-offset: 4px; }
 @media (hover: hover) { .cards a:hover { transform: scale(1.03); } }
-@media (max-width: 560px) { .cards { grid-template-columns: 1fr 1fr; gap: 12px; } .cards a { min-height: 150px; border-radius: 24px; } .cards i { font-size: 60px; } .cards b { font-size: 19px; } }
+.cards a:active { transform: scale(.96); }
+@media (max-width: 560px) { header { height: 230px; } .walk { font-size: 46px; } h1 { inset: 34% 0 auto; font-size: 13.6vw; } .cards { grid-template-columns: 1fr 1fr; gap: 12px; } .cards a { min-height: 150px; border-radius: 24px; } .cards i { font-size: 60px; } .cards b { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .cards a { transition: none; } }
 </style>
 </head>
 <body>
-<header><a href="../index.html" aria-label="All games">←</a><h1>Kids Games</h1></header>
+<header>
+  <a class="round home" href="../index.html" aria-label="All games">←</a>
+  <button type="button" class="round" id="still" aria-pressed="false" aria-label="Pause the animations"><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg><svg class="go" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l13 8-13 8z"/></svg></button>
+  <h1 aria-label="Kids Games"><span><i style="--i:0;--c:#e8433f">K</i><i style="--i:1;--c:#f08a00">i</i><i style="--i:2;--c:#12905f">d</i><i style="--i:3;--c:#2f6fe0">s</i></span><span><i style="--i:4;--c:#12905f">G</i><i style="--i:5;--c:#2f6fe0">a</i><i style="--i:6;--c:#8b4fd6">m</i><i style="--i:7;--c:#e8433f">e</i><i style="--i:8;--c:#f08a00">s</i></span></h1>
+  <div aria-hidden="true"><span class="cloud" style="top:26%;--t:58s;--s:-12s"></span><span class="cloud" style="top:44%;--t:76s;--s:-50s"></span><span class="cloud" style="top:17%;--t:67s;--s:-41s"></span>
+  <button type="button" class="walk" tabindex="-1" style="--s:0.0s;--rest:4%" data-say="Elephant"><b><i>🐘</i></b></button>
+  <button type="button" class="walk" tabindex="-1" style="--s:-4.3s;--rest:20%" data-say="Chick"><b><i>🐥</i></b></button>
+  <button type="button" class="walk" tabindex="-1" style="--s:-8.7s;--rest:36%" data-say="Turtle"><b><i>🐢</i></b></button>
+  <button type="button" class="walk" tabindex="-1" style="--s:-13.0s;--rest:52%" data-say="Cat"><b><i>🐈</i></b></button>
+  <button type="button" class="walk" tabindex="-1" style="--s:-17.3s;--rest:68%" data-say="Duck"><b><i>🦆</i></b></button>
+  <button type="button" class="walk" tabindex="-1" style="--s:-21.7s;--rest:84%" data-say="Pig"><b><i>🐖</i></b></button>
+  </div>
+</header>
 <main>
 <h2>ABC</h2>
 <div class="cards">
@@ -56,5 +81,19 @@ a:focus-visible { outline: 5px solid #2d1c05; outline-offset: 4px; }
   <a href="piano.html" style="--bg:#2a1e4a"><i aria-hidden="true">🎹</i><b>Little Piano</b></a>
 </div>
 </main>
+<script src="../shared/arcade.js?v=3"></script>
+<script>
+// Pictures on screen take turns to bounce. Tap a walking animal and it hops and says its name.
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = document.getElementById('still'), shown = new Set(); let paused = Arcade.store.get('home.still', null) ?? calm, last;
+const look = new IntersectionObserver(l => { for (const e of l) e.isIntersecting ? shown.add(e.target) : shown.delete(e.target); }, { threshold: 0.6 });
+for (const a of document.querySelectorAll('.cards a')) { look.observe(a); a.addEventListener('animationend', () => a.classList.remove('play')); a.addEventListener('pointerenter', () => a.classList.add('play')); }
+setInterval(() => { if (paused || document.hidden) return; const free = [...shown].filter(a => a !== last && !a.classList.contains('play')); if (free.length) (last = free[Math.floor(Math.random() * free.length)]).classList.add('play'); }, 900);
+for (const b of document.querySelectorAll('.walk')) b.onclick = () => {
+  if (!paused) b.firstChild.animate([{ transform: 'scaleX(-1)' }, { transform: 'scaleX(-1) translateY(-70px) rotate(-12deg)' }, { transform: 'scaleX(-1)' }, { transform: 'scaleX(-1) translateY(-18px)' }, { transform: 'scaleX(-1)' }], { duration: 750, easing: 'ease-out' });
+  if (!Arcade.store.get('muted', false) && 'speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(b.dataset.say); u.rate = 0.9; speechSynthesis.speak(u); }
+};
+function set(on) { paused = on; document.documentElement.classList.toggle('still', on); still.setAttribute('aria-pressed', on); still.setAttribute('aria-label', on ? 'Play the animations' : 'Pause the animations'); }
+still.onclick = () => { set(!paused); Arcade.store.set('home.still', paused); }; set(paused);
+</script>
 </body>
 </html>
