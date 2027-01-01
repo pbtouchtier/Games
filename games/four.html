@@ -10,8 +10,18 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Line up four before they do. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Four in a Row">
+<meta property="og:description" content="Line up four before they do. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/four.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Four in a Row</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #5b2a9d; --ink: #fff; --field: #33135f; --field-ink: #fff; --pop: #ffd23f; }
 .board { touch-action: manipulation; container-type: inline-size; background: var(--field); border-radius: 14px; overflow: hidden; }
@@ -32,7 +42,7 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
 <script>
 const COLS = 7, ROWS = 6, DEPTH = { easy: 1, medium: 3, hard: 14 };
 const LINES = []; // every possible run of four

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1d3f8f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Catch the getaway car. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Police Chase">
+<meta property="og:description" content="Catch the getaway car. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/police.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Police Chase</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #1d3f8f; --ink: #fff; --field: #0a1a40; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
+<script>
+const { W, H, any, clamp, box, ball, text, poly, SEG } = Road, CAR = { max: 11800, gas: 4600, brake: 9000, coast: 2200, turn: 2.05, rough: 9500 }, COLORS = ['#2f80ed', '#ffb01f', '#22b573', '#a35bff', '#f4f4f8'], LANES = [-0.66, 0, 0.66], NAMES = ['Slick Sid', 'Fast Fiona', 'Dodgy Dev', 'Lucky Lola', 'Quick Quinn', 'Sneaky Sam', 'Racing Rita'];
+let road, me, cars, crook, left, score, caught, note, bump, clock, scene;
+const SCENES = [['town', [['tower', () => ({ h: 10 + Math.random() * 14, c: any(['#7d8fb3', '#b38f7d', '#8fb39d']) }), 2.4], ['lamp'], ['tree']]], ['dusk', [['pine', { c: '#3b3f6e' }], ['pine', { c: '#474c80' }], ['lamp']]], ['country', [['tree'], ['bush'], ['house', () => ({ r: any(['#b5482f', '#3b6fb0']) }), 2.6]]], ['desert', [['cactus'], ['rock'], ['bush', { c: '#b79a4d' }]]]];
+Road.Art.police = (c, t) => { Road.Art.car(c, { c: '#f4f4f8', c2: '#14264d', brake: t.brake }); box(c, -1.95, -1.05, 3.9, 0.3, 0, '#1d62c9'); box(c, -0.62, -1.05, 1.24, 0.44, 0.06, '#fff'); const on = Math.floor(t.t * 7) % 2; box(c, -1.05, -3.45, 1, 0.5, 0.15, on ? '#ff4d4d' : '#8e1119'); box(c, 0.05, -3.45, 1, 0.5, 0.15, on ? '#1d62c9' : '#5cc8ff'); };
+Road.Art.crook = (c, t) => { Road.Art.car(c, { c: '#23252e', c2: '#101116' }); box(c, -0.7, -3.9, 1.4, 1, 0.3, '#d8b04a'); text(c, '$', 0, -3.35, 0.9, '#5a3c14'); if (Math.floor(t.t * 4) % 2) poly(c, '#ffd23f', -0.8, -6.6, 0.8, -6.6, 0, -5.2); };
+Road.Art.bag = c => { ball(c, 0, -0.7, 0.9, '#d8b04a', 0.8); box(c, -0.3, -1.8, 0.6, 0.5, 0.1, '#a8842e'); text(c, '$', 0, -0.6, 1, '#5a3c14'); };
+Road.Art.oil = c => { ball(c, 0, 0, 1.8, '#15161c', 0.3); ball(c, -0.5, -0.06, 0.5, '#5a5f8f', 0.09); };
+function extend() { const from = road.segs.length; road.wander(300, 3 + Math.min(3, caught * 0.4), 0.9); road.dress(from, road.segs.length, SCENES[scene % SCENES.length][1]); for (let i = from + 20; i < road.segs.length; i += Math.max(11, 26 - caught * 2)) cars.push({ z: i * SEG, x: any(LANES), v: 3400 + Math.random() * 2600, kind: any(['car', 'car', 'van', 'lorry']), c: any(COLORS) }); }
+function flee() { const need = 3 + Math.min(3, Math.floor(caught / 2)); crook = { kind: 'crook', z: me.z + 9000, x: 0, to: 0, v: 9000, hits: 0, need, t: 0, plan: 1, drop: 4, fast: 0, base: Math.min(10300, 8300 + caught * 260), name: NAMES[caught % NAMES.length] }; }
+const game = Arcade.canvasGame({
+  id: 'police', title: 'Police Chase', width: W, height: H, home: '../index.html#drive', stats: { time: 'Time', hits: 'Bumps', caught: 'Caught', score: 'Score' }, intro: 'Chase the black getaway car and bump it from behind until it stops. Pick up dropped loot, and look out for oil.',
+  hint: '← → to steer, ↓ to brake. P to pause.', touchHint: 'Hold the arrows to steer. The car speeds up by itself.', keys: Road.KEYS, pad: [...Road.PAD.steer, Road.PAD.brake],
+  reset() { scene = 0; caught = 0; cars = []; road = Road.create({ ...Road.THEMES.town }); road.stretch(40); extend(); extend(); me = { z: 1200, x: 0, v: 0, steer: 0 }; flee(); left = 50; score = 0; bump = 0; clock = 0; note = { text: `Stop ${crook.name}!`, left: 2.2 }; hud(); },
+  update(dt) {
+    clock += dt; left -= dt; note.left -= dt; if (bump > 0) bump -= dt; road.drive(me, dt, { ...Road.input(game.held), gas: true }, CAR); while (road.length - me.z < 260 * SEG) extend();
+    if (Math.floor(clock * 2.4) !== Math.floor((clock - dt) * 2.4)) Arcade.beep(Math.floor(clock * 2.4) % 2 ? 880 : 640, 300, { type: 'triangle', vol: 0.016 });
+    for (const o of cars) { o.z += o.v * dt; if (bump <= 0 && me.v > o.v && road.touching(me, o, o.kind === 'car' ? 360 : 420, 330)) { me.v = o.v * 0.5; me.z = o.z - 340; bump = 0.7; note = { text: 'Wrong car!', left: 0.8 }; Arcade.beep(150, 260, { to: 60, type: 'sawtooth', vol: 0.06 }); } } cars = cars.filter(o => o.z > me.z - 3000);
+    const k = crook, gap = k.z - me.z; k.t = clock; k.plan -= dt; k.drop -= dt; if (k.fast > 0) k.fast -= dt;
+    const clear = x => !cars.some(o => o.z > k.z - 300 && o.z < k.z + 2600 && Math.abs(o.x - x) < 0.42); if (k.plan <= 0 || !clear(k.to)) { const free = LANES.filter(clear); k.to = free.length ? any(free) : k.to; k.plan = 0.9 + Math.random() * 1.6; }
+    k.x += clamp(k.to - k.x, -1.5 * dt, 1.5 * dt); const want = k.fast > 0 ? 12600 : gap > 13000 ? 5600 : gap > 7000 ? k.base - 1500 : k.base; k.v += clamp(want - k.v, -5200 * dt, 7000 * dt); const block = cars.find(o => o.z > k.z && o.z < k.z + 420 && Math.abs(o.x - k.x) < 0.34); if (block) k.v = Math.min(k.v, block.v); k.z += k.v * dt;
+    if (k.drop <= 0 && gap > 600) { k.drop = 3.2 + Math.random() * 3 - Math.min(1.5, caught * 0.2); const loot = Math.random() < 0.55; road.put(k.z - 300, k.x, loot ? 'bag' : 'oil', loot ? { loot: true } : { bad: true }); }
+    for (let i = 0; i < 2; i++) for (const t of road.at(me.z + i * SEG).things.slice()) if (t.loot && road.touching(me, t, 300, 260)) { road.remove(t); score += 50; note = { text: 'Loot saved! +50', left: 0.9 }; Arcade.beep(660, 160, { to: 990, type: 'triangle', vol: 0.07 }); } else if (t.bad && bump <= 0 && road.touching(me, t, 300, 200)) { bump = 1; me.v *= 0.6; me.steer += any([-3, 3]); note = { text: 'Oil!', left: 0.8 }; Arcade.beep(300, 300, { to: 120, vol: 0.05 }); }
+    if (road.touching(me, k, 400, 380) && me.v > k.v - 200) {
+      k.hits++; me.z = k.z - 400; me.v = Math.min(me.v, k.v) * 0.88; k.fast = 1.3; score += 100; Arcade.beep(180, 200, { to: 90, type: 'square', vol: 0.06 });
+      if (k.hits >= k.need) { caught++; const v = 500 + caught * 50; score += v; left = Math.min(75, left + Math.max(20, 32 - caught * 1.5)); scene++; Object.assign(road.theme, Road.THEMES[SCENES[scene % SCENES.length][0]]); const who = k.name; flee(); note = { text: `Caught ${who}! +${v}`, left: 2.4 }; Arcade.beep(520, 450, { to: 1040, type: 'triangle', vol: 0.09 }); } else note = { text: `Got a bump in! ${k.need - k.hits} to go`, left: 1.2 };
+    } else if (gap < -300) k.z = me.z + 7000; // overtaken: they turn up ahead again
+    hud(); if (left <= 0) { const top = Arcade.best('police', score); game.over('They got away', `You caught ${caught} and scored ${score}${score && score === top ? ', your best yet' : ''}.`); }
+  },
+  draw(ctx) { road.draw(ctx, me, [...cars, crook], { kind: 'police', t: clock, lean: me.steer * 0.05, brake: Road.input(game.held).brake, up: bump > 0 ? Math.abs(Math.sin(bump * 25)) * 0.3 : 0 }); Road.dial(ctx, me.v / 55); box(ctx, 14, H - 74, 190, 58, 16, '#15171ccc'); text(ctx, `${Math.max(0, Math.round((crook.z - me.z) / 40))} m ahead`, 109, H - 44, 21, '#ffd23f'); if (game.state === 'playing') Road.banner(ctx, note); },
+});
+function hud() { game.ui.stat('time', Math.max(0, Math.ceil(left))); game.ui.stat('hits', `${crook.hits}/${crook.need}`); game.ui.stat('caught', caught); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

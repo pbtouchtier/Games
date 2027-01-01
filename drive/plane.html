@@ -10,15 +10,25 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Take off, fly the rings, land. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Pilot">
+<meta property="og:description" content="Take off, fly the rings, land. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/plane.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Pilot</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #3b82d6; --ink: #fff; --field: #0c2547; --field-ink: #fff; --pop: #ffd23f; --pop-ink: #111; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/road.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
 <script>
 // Metres: x across, y up, z ahead. The runway you leave from is centred on x = 0 and ends at z = 900.
 const { W, H, any, clamp } = Road, SKY = H * 0.42, FOCAL = Math.max(W, H * 0.8) * 0.62, RUN = 900, BACK = 26, FAR = 2600, LAND = 1100, CRUISE = 62;

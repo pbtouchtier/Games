@@ -10,15 +10,25 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Pick people up, keep to time. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Bus Route">
+<meta property="og:description" content="Pick people up, keep to time. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/bus.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Bus Route</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #ffc52e; --ink: #2e2000; --field: #2e2000; --field-ink: #fff; --pop: #e8433f; --pop-ink: #fff; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/road.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
 <script>
 const { W, H, any, SEG } = Road, BUS = { max: 6500, gas: 1700, brake: 3000, coast: 350, turn: 1.25, quick: 5, pull: 0.12, rough: 3500 }, COLORS = ['#2f80ed', '#22b573', '#a35bff', '#f4f4f8', '#ff7fbf'], STOPS = 8, NAMES = ['Market', 'School', 'Library', 'Park', 'Station', 'Museum', 'Beach', 'Harbour', 'Hospital', 'Stadium', 'Garden', 'Bakery'];
 let road, me, cars, stops, aboard, carried, score, left, note, boarding, bump, now;

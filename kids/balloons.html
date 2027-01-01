@@ -10,9 +10,19 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Pop the balloons! Or pick 123 or ABC and pop them in order. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Balloon Pop">
+<meta property="og:description" content="Pop the balloons! Or pick 123 or ABC and pop them in order. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/balloons.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Balloon Pop</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
-<link rel="stylesheet" href="../shared/kids.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
 <style>
 :root { --bg: #6cc6f5; --ink: #08263a; --field: #bfe8fd; --field-ink: #08263a; --pop: #ff4f6d; --pop-ink: #111; }
 .sky { position: absolute; inset: 0; overflow: hidden; border-radius: 28px; background: #bfe8fd; touch-action: none; } .sky canvas { width: 100%; height: 100%; display: block; }
@@ -20,8 +30,8 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/kids.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
 <script>
 const COLORS = ['#ff4f6d', '#ffb01f', '#19b27b', '#3a7bff', '#a35bff', '#ff7fbf']; let mode = 'free', up = [], bits = [], next = 0, spawn = 0, on = false, last = 0;
 const ui = Kids.game({ title: 'Balloon Pop', intro: 'Pop the balloons! Or pick 123 or ABC and pop them in order.', tools: '<select aria-label="Game"><option value="free">Just pop</option><option value="123">123</option><option value="ABC">ABC</option></select>', start() { up = []; bits = []; next = 0; spawn = 0; on = true; prompt(); } });

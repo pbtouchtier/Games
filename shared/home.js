@@ -14,7 +14,7 @@ const Home = (() => {
     night: { sky: '#1b2352', far: '#2f3a7a', near: '#262f66', grass: '#2f6a5a', sun: '#fdf3cf', cloud: '#38437f', dark: true },
   };
   const skyAt = hour => SKIES[hour < 5 || hour >= 20 ? 'night' : hour < 8 ? 'dawn' : hour < 17 ? 'day' : 'dusk'];
-  let S = skyAt(new Date().getHours());
+  let F = Fest.current(), dress = F && Fest.show(F), S = F?.sky || skyAt(new Date().getHours()); // F: the festival being shown, if any
 
   const LETTERS = [['S', '#ffd23f'], ['M', '#e8433f'], ['A', '#2f80ed'], ['L', '#12a07f'], ['L', '#ff6fa5'], ['G', '#8b4fd6'], ['A', '#ff8a3d'], ['M', '#148f63'], ['E', '#ffd23f'], ['S', '#d9336f']];
   const NOTES = [523, 587, 659, 698, 784, 880, 988, 1047, 1175, 1319];
@@ -28,11 +28,11 @@ const Home = (() => {
     if (!r.width) return;
     w = r.width; h = r.height; canvas.width = Math.round(w * d); canvas.height = Math.round(h * d); c.setTransform(d, 0, 0, d, 0, 0);
     T = Math.min(w * 0.16, h / 4.25, 140); x0 = (w - 5 * T) / 2; x1 = x0 + 5 * T; ground = h - T * 0.66; top = ground - 2 * T;
-    moles = []; props = [];
+    moles = []; props = []; let nth = 0;
     for (const side of [-1, 1]) for (const [far, kind, more] of SIDE) {
       const x = side < 0 ? x0 - far * T * (w < 600 ? 0.5 : 1) : x1 + far * T * (w < 600 ? 0.5 : 1);
       if (x < -T || x > w + T || (w < 600 && far > 1)) continue;
-      if (kind === 'mole') moles.push({ x, up: 0, next: rnd(2, 7), stay: 0, dizzy: 0 }); else props.push({ x, kind, more, sway: rnd(0, 6) });
+      if (F && (w < 600 ? side < 0 : kind !== 'mole' && kind !== 'house')) props.push({ x, kind: 'fest', n: nth++ }); else if (kind === 'mole') moles.push({ x, up: 0, next: rnd(2, 7), stay: 0, dizzy: 0 }); else props.push({ x, kind, more, sway: rnd(0, 6) });
     }
     clouds = Array.from({ length: Math.ceil(w / 260) + 1 }, (_, i) => ({ x: i * 260 + rnd(0, 120), y: rnd(0.06, 0.36) * h, s: rnd(0.55, 1.1), v: rnd(5, 13) }));
     stars = Array.from({ length: Math.round(w / 14) }, () => [rnd(0, w), rnd(0, h * 0.6), rnd(0.7, 1.8), rnd(0, 6)]);
@@ -59,7 +59,7 @@ const Home = (() => {
   const hop = (l, v = 6.2) => { l.v = -v; l.y -= 0.01; };
 
   function step(dt) {
-    time += dt;
+    time += dt; dress?.step(dt, w, h);
     for (const m of clouds) { m.x += m.v * dt; if (m.x > w + 120) m.x = -120; }
     // Title blocks: fall in, bounce, hop now and then. A block on top rides on the one below.
     for (const l of [...letters].reverse()) {
@@ -108,7 +108,7 @@ const Home = (() => {
     if (bird.wait > 0) return; const u = T * 0.0135; c.save(); c.translate(x0 + bird.x * T, top + bird.y * T); c.scale(u * bird.dir, u);
     const run = bird.air ? 0.8 : Math.sin(time * 17); c.strokeStyle = '#0f4a58'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(-5, -10); c.lineTo(-5 + run * 8, -2); c.moveTo(5, -10); c.lineTo(5 - run * 8, -2); c.stroke();
     c.strokeStyle = '#c22f1b'; c.lineWidth = 5; c.beginPath(); c.moveTo(-12, -20); c.lineTo(-27, -22 + Math.sin(time * 13) * 4); c.stroke();
-    box(c, -14, -41, 29, 33, 10, '#12788f'); ball(c, 7, -30, 5.5, '#fff'); ball(c, 9, -30, 2.6, '#2b1200'); poly(c, '#ffb01f', 14, -29, 24, -25, 14, -21); c.restore();
+    box(c, -14, -41, 29, 33, 10, '#12788f'); ball(c, 7, -30, 5.5, '#fff'); ball(c, 9, -30, 2.6, '#2b1200'); poly(c, '#ffb01f', 14, -29, 24, -25, 14, -21); if (F?.hat) { c.translate(0, -41); Fest.santa(c); } c.restore();
   }
   function drawBee() {
     const u = T * 0.0088; c.save(); c.translate(bee.x, bee.y); c.scale(u * (bee.dir || 1), u); c.rotate(bee.tilt * (bee.dir || 1) - 0.12);
@@ -148,15 +148,15 @@ const Home = (() => {
     const sx = w * 0.86 - lean * 8, sy = h * 0.2, sr = clamp(T * 0.42, 20, 58); ball(c, sx, sy, sr * (1.35 + (still ? 0 : Math.sin(time * 1.2) * 0.05)), S.sun + '40'); ball(c, sx, sy, sr, S.sun); if (S.dark) for (const [x, y, r] of [[-0.35, -0.3, 0.2], [0.3, 0.1, 0.28], [-0.2, 0.5, 0.14]]) ball(c, sx + x * sr, sy + y * sr, r * sr, '#e6d9ae');
     for (const m of clouds) { c.save(); c.translate(m.x - lean * 14 * m.s, m.y); c.scale(m.s, m.s); ball(c, 0, 0, 44, S.cloud, 17); ball(c, -18, -13, 21, S.cloud); ball(c, 13, -19, 26, S.cloud); c.restore(); }
     for (const [color, tall, wide, slide] of [[S.far, 1.5, 4.6, 16], [S.near, 0.85, 3.3, 30]]) { c.fillStyle = color; c.beginPath(); c.moveTo(-50, h); for (let i = -1; (i - 1) * wide * T < w + 60; i++) { const x = i * wide * T - lean * slide; if (i < 0) c.lineTo(x, ground); c.quadraticCurveTo(x + wide * T / 2, ground - tall * 2 * T * (0.75 + 0.25 * Math.sin(i * 2.4)), x + wide * T, ground - T * 0.12); } c.lineTo(w + 60, h); c.fill(); }
-    drawPlane(); for (const b of balloons) drawBalloon(b);
+    dress?.back(c, w, h, T, time); drawPlane(); for (const b of balloons) drawBalloon(b);
     c.fillStyle = S.grass; c.fillRect(0, ground - T * 0.12, w, h);
-    for (const p of props) { c.save(); c.translate(p.x, ground + T * 0.01); c.scale(T * 0.125, T * 0.125); if (p.kind !== 'house' && !still) c.transform(1, 0, Math.sin(time * 1.1 + p.sway) * 0.03, 1, 0, 0); Art[p.kind](c, p.more); c.restore(); }
+    for (const p of props) { c.save(); c.translate(p.x, ground + T * 0.01); c.scale(T * 0.125, T * 0.125); if (p.kind === 'fest') { if (w < 600) c.scale(0.72, 0.72); dress.put(c, p.n, time); c.restore(); continue; } if (p.kind !== 'house' && !still) c.transform(1, 0, Math.sin(time * 1.1 + p.sway) * 0.03, 1, 0, 0); Art[p.kind](c, p.more); c.restore(); }
     for (const l of letters) if (l.row) drawLetter(l); for (const l of letters) if (!l.row) drawLetter(l);
     drawSnake(); drawBird(); for (const m of moles) drawMole(m);
     // The road is the colour of the page, so the traffic drives along the top edge of the games below.
     const road = ground + T * 0.12; c.fillStyle = '#15171c'; c.fillRect(0, road, w, h); c.fillStyle = '#ffffff5c'; for (let x = (w / 2) % (T * 0.7) - T * 0.7; x < w; x += T * 0.7) c.fillRect(x, h - T * 0.09, T * 0.36, Math.max(2, T * 0.035));
     for (const t of traffic) { const u = T * 0.0068; c.save(); c.translate(t.x, h - T * 0.17 + t.hop * T + (still ? 0 : Math.sin(time * 16 + t.x * 0.02) * 0.5)); c.scale(u, u); RIDES[t.kind](t); c.restore(); }
-    drawBee(); for (const s of sparks) { c.globalAlpha = Math.min(1, s.left * 3); ball(c, s.x, s.y, s.r, s.c); } c.globalAlpha = 1;
+    drawBee(); dress?.front(c, w, h, T, time); for (const s of sparks) { c.globalAlpha = Math.min(1, s.left * 3); ball(c, s.x, s.y, s.r, s.c); } c.globalAlpha = 1;
   }
 
   // What is under a point, front to back. Each entry reacts when tapped.
@@ -179,9 +179,10 @@ const Home = (() => {
   function frame(now) { raf = 0; let dt = Math.min(1, (now - last) / 1000 || 0); last = now; for (; dt > 0; dt -= 0.02) step(Math.min(dt, 0.02)); draw(); wake(); }
   function wake() { if (!raf && !still && seen && !document.hidden) raf = requestAnimationFrame(frame); }
   // A calm picture for people who prefer no motion, or who press pause before anything has landed.
-  function settle() { for (const l of letters) { l.y = l.v = l.sq = l.turn = 0; } bird.wait = -1; bird.y = 0; bird.v = 0; for (const [i, m] of moles.entries()) m.up = i % 2 ? 0 : 1; bee.x = w * 0.3; bee.y = h * 0.2; draw(); }
+  function settle() { for (const l of letters) { l.y = l.v = l.sq = l.turn = 0; } bird.wait = -1; bird.y = 0; bird.v = 0; for (const [i, m] of moles.entries()) m.up = i % 2 ? 0 : 1; bee.x = w * 0.3; bee.y = h * 0.2; dress?.step(0.01, w, h); draw(); }
 
   size(); reset();
+  addEventListener('pageshow', () => { last = performance.now(); wake(); });
   new ResizeObserver(() => { size(); if (!still) draw(); }).observe(canvas);
   new IntersectionObserver(([e]) => { seen = e.isIntersecting; last = performance.now(); wake(); }).observe(canvas);
   document.addEventListener('visibilitychange', () => { last = performance.now(); wake(); });
@@ -189,6 +190,7 @@ const Home = (() => {
 
   return {
     get sky() { return S.sky; },
+    theme(f) { F = f; dress = f && Fest.show(f); S = f?.sky || skyAt(new Date().getHours()); size(); if (still) { dress?.step(0.01, w, h); draw(); } },
     set still(on) { const was = still; still = on; if (on) { cancelAnimationFrame(raf); raf = 0; if (!letters.every(l => l.down) || !was) settle(); } else { last = performance.now(); wake(); } },
     cheer() { letters.forEach((l, i) => setTimeout(() => hop(l, 5), i * 25)); },
   };

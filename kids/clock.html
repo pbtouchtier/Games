@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6fe0">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="The short red hand shows the hour. The long blue hand shows the minutes. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Tell the Time">
+<meta property="og:description" content="The short red hand shows the hour. The long blue hand shows the minutes. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/clock.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Tell the Time</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
+<style>
+:root { --bg: #2f6fe0; --ink: #fff; --field: #fff; --field-ink: #14264d; --pop: #ffd23f; }
+.clock { width: min(56cqh, 78cqw, 100cqh - 150px); height: min(56cqh, 78cqw, 100cqh - 150px); min-width: 80px; min-height: 80px; display: block; touch-action: none; } .clock .hand { stroke-linecap: round; transition: transform .5s cubic-bezier(.3, 1.4, .5, 1); }
+.choices button { font-size: min(8cqw, 9cqh, 56px); min-width: min(26cqw, 190px); height: min(17cqh, 110px); border-radius: 26px; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .clock .hand { transition: none; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
+<script>
+const HOURS = ['twelve', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven'], WORDS = { 5: 'five past', 10: 'ten past', 15: 'quarter past', 20: 'twenty past', 25: 'twenty five past', 30: 'half past', 35: 'twenty five to', 40: 'twenty to', 45: 'quarter to', 50: 'ten to', 55: 'five to' };
+const spoken = (h, m) => m === 0 ? `${HOURS[h % 12]} o'clock` : `${WORDS[m]} ${HOURS[(m > 30 ? h + 1 : h) % 12]}`, digits = (h, m) => `${h % 12 || 12}:${String(m).padStart(2, '0')}`;
+const face = (h, m) => `<svg class="clock" viewBox="-50 -50 100 100" role="img" aria-label="A clock"><circle r="48" fill="#14264d"/><circle r="44" fill="#fff"/>${Array.from({ length: 60 }, (_, i) => `<path d="M0-42V${i % 5 ? -40.5 : -38}" stroke="#14264d" stroke-width="${i % 5 ? 0.6 : 1.6}" transform="rotate(${i * 6})"/>`).join('')}${Array.from({ length: 12 }, (_, i) => { const a = (i + 1) * Math.PI / 6; return `<text x="${(Math.sin(a) * 31.5).toFixed(2)}" y="${(-Math.cos(a) * 31.5 + 3.4).toFixed(2)}" font-size="9.500" font-weight="700" text-anchor="middle" fill="#14264d">${i + 1}</text>`; }).join('')}<path class="hand" d="M0 5V-15" stroke="#e8433f" stroke-width="5" style="transform:rotate(${h * 30 + m / 2}deg)"/><path class="hand" d="M0 6V-25" stroke="#2f6fe0" stroke-width="3" style="transform:rotate(${m * 6}deg)"/><circle r="3.400" fill="#14264d"/></svg>`;
+const STEP = { hour: [0], half: [0, 30], quarter: [0, 15, 30, 45], five: Array.from({ length: 12 }, (_, i) => i * 5) }; let last = '';
+Kids.quiz({
+  title: 'Tell the Time', intro: 'The short red hand shows the hour. The long blue hand shows the minutes.', tools: '<select aria-label="Times"><option value="hour">O’clock</option><option value="half">Half past</option><option value="quarter">Quarters</option><option value="five">5 minutes</option></select>',
+  round() {
+    const steps = STEP[document.querySelector('select').value], time = () => [Math.floor(Math.random() * 12), Kids.any(steps)]; let h, m; do [h, m] = time(); while (digits(h, m) === last); last = digits(h, m);
+    const all = new Map([[digits(h, m), [h, m]]]); if (steps.length > 1) { const other = Kids.any(steps.filter(v => v !== m)); all.set(digits(h, other), [h, other]); } while (all.size < 3) { const near = [h + Kids.any([1, 2, 11, 10, 6]), m]; all.set(digits(...near), [near[0] % 12, m]); }
+    return { ask: face(h, m), words: 'What time is it?', answer: digits(h, m), praise: `It is ${spoken(h, m)}!`, choices: Kids.mix([...all]).map(([t, v]) => ({ html: t, value: t, label: spoken(...v), say: `That is ${spoken(...v)}. Look at the red hand` })) };
+  },
+});
+</script>
+</body>
+</html>

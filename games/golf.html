@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3fb56b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Nine silly holes. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Mini Golf">
+<meta property="og:description" content="Nine silly holes. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/golf.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Mini Golf</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #3fb56b; --ink: #06331a; --field: #1f6b3d; --field-ink: #fff; --pop: #ffe14d; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script>
+const W = 500, H = 760, BALL = 9, CUP = 15, EDGE = 26, MOST = 10, PULL = 190, FAST = 980, DRAG = 165;
+// walls: [x, y, w, h]. lines: slanted boards [x1, y1, x2, y2]. posts: bouncy [x, y, r]. slope: [x, y, w, h, push x, push y]. gate: a moving block {at: [x, y, w, h], by: [dx, dy], time}
+const HOLES = [
+  { name: 'Straight in', par: 2, tee: [250, 660], cup: [250, 120], walls: [[26, 360, 140, 44], [334, 360, 140, 44]] },
+  { name: 'The bend', par: 3, tee: [110, 670], cup: [390, 110], walls: [[26, 400, 290, 34]], posts: [[390, 290, 20]] },
+  { name: 'Windmill', par: 3, tee: [250, 670], cup: [250, 110], walls: [[26, 350, 164, 50], [310, 350, 164, 50]], gate: { at: [190, 366, 52, 18], by: [68, 0], time: 2.2 }, mill: true },
+  { name: 'The pond', par: 3, tee: [250, 670], cup: [250, 110], water: [[150, 280, 200, 200]], sand: [[190, 170, 120, 50]] },
+  { name: 'Beach day', par: 3, tee: [100, 670], cup: [400, 110], sand: [[26, 420, 270, 90], [204, 240, 270, 90]], walls: [[330, 420, 30, 90], [140, 240, 30, 90]] },
+  { name: 'Side hill', par: 3, tee: [380, 670], cup: [380, 110], slope: [26, 250, 448, 230, -230, 0], water: [[26, 250, 56, 230]] },
+  { name: 'Pinball', par: 3, tee: [250, 680], cup: [250, 90], posts: [[130, 250, 26], [250, 210, 26], [370, 250, 26], [190, 350, 26], [310, 350, 26], [130, 450, 26], [370, 450, 26], [250, 480, 26]] },
+  { name: 'Zigzag', par: 5, tee: [90, 690], cup: [410, 80], walls: [[26, 560, 330, 26], [144, 400, 330, 26], [26, 240, 330, 26]] },
+  { name: 'The castle', par: 4, tee: [250, 690], cup: [250, 130], walls: [[150, 60, 24, 170], [326, 60, 24, 170], [150, 206, 60, 24], [290, 206, 60, 24]], gate: { at: [206, 290, 40, 20], by: [48, 0], time: 1.7 }, water: [[26, 300, 110, 90], [364, 300, 110, 90]], sand: [[170, 420, 160, 56]], posts: [[110, 520, 22], [390, 520, 22]] },
+];
+let hole, ball, strokes, total, score, phase, aim, angle, power, from, note, clock, drop, done; // phase: aim, roll, in
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), inside = ([x, y, w, h], px = ball.x, py = ball.y) => px > x && px < x + w && py > y && py < y + h, here = () => HOLES[hole];
+const gate = () => { const g = here().gate; if (!g) return null; const k = (Math.sin(clock * 6.283 / g.time) + 1) / 2, c = Math.cos(clock * 6.283 / g.time) * 3.1416 / g.time; return { r: [g.at[0] + g.by[0] * k, g.at[1] + g.by[1] * k, g.at[2], g.at[3]], vx: g.by[0] * c, vy: g.by[1] * c }; };
+function tee() { const [x, y] = here().tee; ball = { x, y, vx: 0, vy: 0 }; strokes = 0; phase = 'aim'; aim = null; angle = -Math.PI / 2; power = 0.5; from = [x, y]; note = { text: `${hole + 1}. ${here().name}, par ${here().par}`, left: 2.4 }; hud(); }
+function shoot(a, p) { from = [ball.x, ball.y]; ball.vx = Math.cos(a) * p * FAST; ball.vy = Math.sin(a) * p * FAST; strokes++; total++; phase = 'roll'; aim = null; Arcade.beep(420, 60, { to: 300, type: 'triangle', vol: 0.08 }); hud(); }
+function bounce(px, py, r, e, sx = 0, sy = 0) { const dx = ball.x - px, dy = ball.y - py, d = Math.hypot(dx, dy) || 0.01, gap = BALL + r - d; if (gap <= 0) return; const nx = dx / d, ny = dy / d; ball.x += nx * gap; ball.y += ny * gap; const into = (ball.vx - sx) * nx + (ball.vy - sy) * ny; if (into < 0) { ball.vx -= (1 + e) * into * nx; ball.vy -= (1 + e) * into * ny; if (into < -40) Arcade.beep(r > 5 ? 560 : 210, 35, { vol: Math.min(0.05, -into / 9000) }); } }
+function block([x, y, w, h], sx, sy) { const px = clamp(ball.x, x, x + w), py = clamp(ball.y, y, y + h); if (px === ball.x && py === ball.y) { const o = [[ball.x - x, -1, 0], [x + w - ball.x, 1, 0], [ball.y - y, 0, -1], [y + h - ball.y, 0, 1]].sort((a, b) => a[0] - b[0])[0]; ball.x += o[1] * (o[0] + BALL); ball.y += o[2] * (o[0] + BALL); return; } bounce(px, py, 0, 0.76, sx, sy); }
+function finish(text, points) { done = true; phase = 'in'; drop = 1.5; score += points; note = { text: `${text} +${points}`, left: 1.5 }; hud(); }
+const game = Arcade.canvasGame({
+  id: 'golf', title: 'Mini Golf', width: W, height: H, stats: { hole: 'Hole', strokes: 'Strokes', score: 'Score', best: 'Best' }, intro: 'Nine holes. Drag back anywhere and let go to putt: the further you pull, the harder the shot. Fewer strokes score more.',
+  hint: 'Drag and let go to putt. Or ← → to aim, ↑ ↓ for power, Space to putt.', touchHint: 'Drag back anywhere and let go to putt.', keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'],
+  reset() { hole = 0; total = 0; score = 0; clock = 0; done = false; tee(); }, press(code) { if (code === 'Space' && phase === 'aim') shoot(angle, power); },
+  pointer(type, x, y) { if (phase !== 'aim') { aim = null; return; } if (type === 'pointerdown') aim = { x, y, far: 0 }; if (!aim) return; const dx = aim.x - x, dy = aim.y - y; aim.far = Math.hypot(dx, dy); if (aim.far > 12) { angle = Math.atan2(dy, dx); power = clamp((aim.far - 8) / PULL, 0.03, 1); } if (type === 'pointerup') { if (aim.far > 12) shoot(angle, power); else aim = null; } },
+  update(dt) {
+    clock += dt; note.left -= dt; const L = here(); if (phase === 'in') { if ((drop -= dt) <= 0) { done = false; if (++hole === HOLES.length) { hole--; const top = Arcade.best('golf', score); hud(); game.over('Round finished', `${total} strokes, ${score} points${score === top ? ', your best yet' : ''}. Par is ${HOLES.reduce((n, h) => n + h.par, 0)}.`); return; } tee(); } return; }
+    if (phase === 'aim') { const h = c => game.held.has(c) ? 1 : 0; angle += (h('ArrowRight') - h('ArrowLeft')) * 1.5 * dt; power = clamp(power + (h('ArrowUp') - h('ArrowDown')) * 0.7 * dt, 0.05, 1); const g = gate(); if (g) block(g.r, g.vx, g.vy); return; }
+    const speed = Math.hypot(ball.vx, ball.vy), n = Math.max(2, Math.ceil(speed * dt / 4)), t = dt / n;
+    for (let i = 0; i < n; i++) {
+      const sand = L.sand?.some(r => inside(r)), v = Math.hypot(ball.vx, ball.vy), k = v ? Math.max(0, v - (sand ? 620 : DRAG) * t) / v : 0; ball.vx *= k; ball.vy *= k; if (L.slope && inside(L.slope)) { ball.vx += L.slope[4] * t; ball.vy += L.slope[5] * t; } ball.x += ball.vx * t; ball.y += ball.vy * t;
+      const lo = EDGE + BALL; if (ball.x < lo || ball.x > W - lo) { ball.x = clamp(ball.x, lo, W - lo); ball.vx *= -0.76; Arcade.beep(210, 30, { vol: 0.02 }); } if (ball.y < lo || ball.y > H - lo) { ball.y = clamp(ball.y, lo, H - lo); ball.vy *= -0.76; Arcade.beep(210, 30, { vol: 0.02 }); }
+      for (const w of L.walls || []) block(w); for (const [a, b, c, d] of L.lines || []) { const dx = c - a, dy = d - b, u = clamp(((ball.x - a) * dx + (ball.y - b) * dy) / (dx * dx + dy * dy), 0, 1); bounce(a + dx * u, b + dy * u, 5, 0.76); } for (const [x, y, r] of L.posts || []) bounce(x, y, r, 0.95); const g = gate(); if (g) block(g.r, g.vx, g.vy);
+      const d = Math.hypot(ball.x - L.cup[0], ball.y - L.cup[1]), now = Math.hypot(ball.vx, ball.vy); if (d < CUP && now < 560) { ball.x = L.cup[0]; ball.y = L.cup[1]; ball.vx = ball.vy = 0; const diff = strokes - L.par; Arcade.beep(520, 400, { to: 1040, type: 'triangle', vol: 0.09 }); finish(strokes === 1 ? 'Hole in one!' : diff < -1 ? 'Eagle!' : diff === -1 ? 'Birdie!' : diff === 0 ? 'Par.' : diff === 1 ? 'Bogey.' : 'In the hole.', strokes === 1 ? 150 : Math.max(10, 60 - diff * 20)); return; }
+      if (L.water?.some(r => inside(r))) { [ball.x, ball.y] = from; ball.vx = ball.vy = 0; strokes++; total++; note = { text: 'Splash! One extra stroke', left: 1.5 }; Arcade.beep(500, 300, { to: 120, type: 'sine', vol: 0.08 }); phase = 'aim'; hud(); break; }
+    }
+    if (phase === 'roll' && Math.hypot(ball.vx, ball.vy) < 6 && !(L.slope && inside(L.slope))) { ball.vx = ball.vy = 0; phase = 'aim'; } if (phase === 'aim' && strokes >= MOST) finish('On to the next hole.', 5);
+  },
+  draw(ctx) {
+    const L = here(), box = (r, f, e = 0) => { ctx.fillStyle = f; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(r[0], r[1], r[2], r[3], e); else ctx.rect(...r); ctx.fill(); }, disc = (x, y, r, f) => { ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+    ctx.fillStyle = '#1f6b3d'; ctx.fillRect(0, 0, W, H); box([10, 10, W - 20, H - 20], '#b5743f', 18); box([EDGE, EDGE, W - 2 * EDGE, H - 2 * EDGE], '#5fc873', 4); ctx.fillStyle = '#56bd6a'; for (let y = EDGE; y < H - EDGE; y += 118) ctx.fillRect(EDGE, y, W - 2 * EDGE, Math.min(59, H - EDGE - y));
+    if (L.slope) { const [x, y, w, h, px] = L.slope; box([x, y, w, h], '#3da35a'); ctx.fillStyle = '#ffffff38'; for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { const ax = x + ((i * 76 + clock * 46 * Math.sign(px)) % w + w) % w, ay = y + 38 + j * 76; ctx.beginPath(); ctx.moveTo(ax - 12, ay); ctx.lineTo(ax + 6, ay - 12); ctx.lineTo(ax + 6, ay + 12); ctx.fill(); } }
+    for (const r of L.sand || []) { box(r, '#f0d08a', 18); ctx.fillStyle = '#d9b468'; for (let i = 0; i < 24; i++) ctx.fillRect(r[0] + 10 + (i * 47) % (r[2] - 20), r[1] + 8 + (i * 29) % (r[3] - 16), 3, 3); } for (const r of L.water || []) { box(r, '#2f8fd0', 18); ctx.strokeStyle = '#8fd3f4'; ctx.lineWidth = 3; ctx.beginPath(); for (let y = r[1] + 24; y < r[1] + r[3] - 10; y += 34) for (let x = r[0] + 12; x < r[0] + r[2] - 30; x += 44) { const k = Math.sin(clock * 2 + y) * 5; ctx.moveTo(x + k, y); ctx.quadraticCurveTo(x + 9 + k, y - 7, x + 18 + k, y); } ctx.stroke(); }
+    const [cx, cy] = L.cup; disc(cx, cy, CUP, '#0c2e19'); for (const r of L.walls || []) { box([r[0] + 3, r[1] + 5, r[2], r[3]], '#00000030', 4); box(r, '#b5743f', 4); box([r[0] + 4, r[1] + 4, r[2] - 8, r[3] - 8], '#cf8f56', 3); } ctx.lineCap = 'round'; for (const [a, b, c, d] of L.lines || []) { ctx.strokeStyle = '#b5743f'; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(a, b); ctx.lineTo(c, d); ctx.stroke(); } for (const [x, y, r] of L.posts || []) { disc(x + 2, y + 5, r, '#00000030'); disc(x, y, r, '#fff'); disc(x, y, r - 5, '#ff5a7a'); disc(x, y, r * 0.35, '#fff'); }
+    const g = gate(); if (g) { box(g.r, '#e8433f', 5); ctx.fillStyle = '#fff'; for (let x = 6; x < g.r[2] - 8; x += 18) ctx.fillRect(g.r[0] + x, g.r[1], 8, g.r[3]); } if (L.mill) { ctx.save(); ctx.translate(108, 340); box([-34, -50, 68, 60], '#fff6df', 5); ctx.fillStyle = '#e8433f'; ctx.beginPath(); ctx.moveTo(-42, -50); ctx.lineTo(0, -92); ctx.lineTo(42, -50); ctx.fill(); ctx.translate(0, -48); ctx.rotate(clock * 1.4); for (let i = 0; i < 4; i++) { ctx.rotate(Math.PI / 2); box([-7, -62, 14, 54], '#8a5a33', 3); box([-4, -58, 8, 42], '#fff', 2); } disc(0, 0, 7, '#30343f'); ctx.restore(); }
+    if (phase === 'aim' && game.state === 'playing' && (aim?.far > 12 || !matchMedia('(pointer: coarse)').matches)) { const ux = Math.cos(angle), uy = Math.sin(angle); ctx.fillStyle = '#fff'; for (let i = 1; i <= 9; i++) { ctx.globalAlpha = 1 - i * 0.085; disc(ball.x + ux * i * (8 + power * 17), ball.y + uy * i * (8 + power * 17), 4, '#fff'); } ctx.globalAlpha = 1; const bx = clamp(ball.x, 74, W - 74) - 40, by = ball.y > H - 90 ? ball.y - 44 : ball.y + 28; box([bx, by, 80, 12], '#00000050', 6); box([bx, by, Math.max(12, 80 * power), 12], power > 0.75 ? '#ff5a4d' : power > 0.4 ? '#ffe14d' : '#8ff0a8', 6); }
+    if (!(phase === 'in' && drop < 1.35 && done && Math.hypot(ball.x - cx, ball.y - cy) < 1)) { disc(ball.x + 2, ball.y + 3, BALL, '#00000040'); disc(ball.x, ball.y, BALL, '#fff'); disc(ball.x - 3, ball.y - 3, 2.5, '#e3e8ef'); } ctx.strokeStyle = '#f4f4f8'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy - 62); ctx.stroke(); ctx.fillStyle = '#e8433f'; ctx.beginPath(); ctx.moveTo(cx + 2, cy - 62); ctx.quadraticCurveTo(cx + 20, cy - 60 + Math.sin(clock * 4) * 5, cx + 36, cy - 50); ctx.lineTo(cx + 2, cy - 38); ctx.fill();
+    if (note.left > 0 && game.state === 'playing') { ctx.globalAlpha = Math.min(1, note.left * 2); ctx.font = '700 26px Futura, "Century Gothic", sans-serif'; const w = ctx.measureText(note.text).width + 40; box([W / 2 - w / 2, H / 2 - 25, w, 50], '#15171ce6', 25); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(note.text, W / 2, H / 2 + 2); ctx.globalAlpha = 1; }
+  },
+});
+function hud() { game.ui.stat('hole', `${hole + 1}/9`); game.ui.stat('strokes', strokes); game.ui.stat('score', score); game.ui.stat('best', Math.max(score, Arcade.best('golf') || 0)); }
+</script>
+</body>
+</html>

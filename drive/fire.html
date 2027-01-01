@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d9232e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Race there, then aim the hose. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Fire Engine">
+<meta property="og:description" content="Race there, then aim the hose. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/fire.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Fire Engine</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #d9232e; --ink: #fff; --field: #3a0a0e; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
+<script>
+// Two parts, over and over: race to the fire, then put it out with the hose.
+const { W, H, any, clamp, box, ball, text, poly, SEG } = Road, TRUCK = { max: 10500, gas: 4200, brake: 8000, coast: 2000, turn: 1.75, rough: 8000 }, COLORS = ['#2f80ed', '#ffb01f', '#22b573', '#a35bff', '#f4f4f8'], LONG = 760;
+let road, me, cars, call, score, note, bump, mode, blaze, fires, nozzle, water, clock, drops, goal, wall, flash;
+Road.Art.engine = (c, t) => { ball(c, 0, 0, 3, '#0000003d', 0.42); for (const x of [-2.3, 1.4]) box(c, x, -0.85, 0.9, 0.85, 0.15, '#16171d'); box(c, -2.6, -5.6, 5.2, 5, 0.25, '#d9232e'); box(c, -2.2, -5.1, 4.4, 2.5, 0.12, '#8e1119'); for (const x of [-1.3, 0, 1.3]) { ball(c, x, -3.9, 0.55, '#e9d7a4'); ball(c, x, -3.9, 0.22, '#8e1119'); } box(c, -2.6, -2.3, 5.2, 0.45, 0, '#fff'); box(c, -2.6, -1.6, 5.2, 0.3, 0, '#ffd23f'); for (const x of [-2.4, 1.75]) box(c, x, -1.2, 0.65, 0.45, 0.1, t.brake ? '#ff4d4d' : '#8e1119'); box(c, -1.5, -6.1, 3, 0.45, 0.1, '#c9cfdb'); for (const x of [-1.2, -0.4, 0.4, 1.2]) box(c, x - 0.1, -6.6, 0.2, 1, 0, '#c9cfdb'); const on = Math.floor(t.t * 6) % 2; ball(c, -2, -6, 0.48, on ? '#5cc8ff' : '#1d62c9'); ball(c, 2, -6, 0.48, on ? '#1d62c9' : '#5cc8ff'); };
+Road.Art.burning = c => { Road.Art.tower(c, { h: 15, c: '#b38f7d' }); for (const [x, y] of [[-2, -4], [1.4, -7], [-1, -11], [2, -13], [0, -15]]) { ball(c, x, y, 1.3, '#ff7a26', 1.8); ball(c, x, y + 0.4, 0.7, '#ffe04a', 1.1); } };
+function drive() {
+  mode = 'drive'; road = Road.create({ ...Road.THEMES.town }); cars = []; road.stretch(20); road.wander(LONG, 2.5 + Math.min(3, call * 0.4), 0.7); goal = road.length; road.stretch(170); road.dress(4, road.segs.length, [['tree'], ['lamp', {}, 1.35], ['tower', () => ({ h: 9 + Math.random() * 13, c: any(['#7d8fb3', '#b38f7d', '#8fb39d']) }), 2.7], ['house', () => ({ r: any(['#b5482f', '#3b6fb0']) }), 2.6]], 4); road.put(goal + 400, 0, 'arch', { text: 'FIRE!' }); for (const x of [-2.2, 2.2]) road.put(goal + 900, x, 'burning');
+  for (let i = 40; i < goal / SEG - 12; i += Math.max(11, 24 - call * 2)) if (i % 5) cars.push({ z: i * SEG, x: any([-0.6, 0, 0.6]), v: 2600 + Math.random() * 2200, kind: any(['car', 'car', 'van', 'lorry']), c: any(COLORS), slow: Math.random() }); else road.put(i * SEG, any([-0.7, 0, 0.7]), 'cone', { bad: true });
+  me = { z: 1200, x: 0, v: 0, steer: 0 }; blaze = 0; bump = 0; note = { text: `Call ${call}: get to the fire!`, left: 2 };
+}
+function arrive() {
+  mode = 'hose'; const cols = Road.phone ? 4 : 6, rows = 4, w = Math.min(W - 60, cols * 122), x = (W - w) / 2, top = H * 0.12, h = H * 0.62; wall = { cols, rows, x, w, top, h, at: i => [x + (i % cols + 0.5) * w / cols, top + (Math.floor(i / cols) + 0.5) * h / rows] };
+  const n = Math.min(cols * rows - 4, 3 + call + Math.floor(blaze / 12)), spots = Array.from({ length: cols * rows }, (_, i) => i).sort(() => Math.random() - 0.5); fires = Array(cols * rows).fill(0); for (const i of spots.slice(0, n)) fires[i] = 45 + Math.random() * 30;
+  nozzle = { x: W / 2, y: H * 0.45 }; water = 100; drops = []; note = { text: 'Aim the hose at the flames!', left: 2 }; Arcade.beep(520, 300, { to: 780, type: 'triangle', vol: 0.08 });
+}
+const end = (title, why) => { const top = Arcade.best('fire', score); hud(); game.over(title, `${why} ${call - 1} fire${call === 2 ? '' : 's'} put out, ${score} points${score && score === top ? ', your best yet' : ''}.`); };
+const game = Arcade.canvasGame({
+  id: 'fire', title: 'Fire Engine', width: W, height: H, home: '../index.html#drive', stats: { call: 'Call', gauge: 'Fire', score: 'Score', best: 'Best' }, intro: 'Race to the fire: the longer you take, the more it spreads. Then aim the hose and put out every flame before the water runs out.',
+  hint: '← → to steer, ↓ to brake. At the fire, arrows or the mouse aim the hose. P to pause.', touchHint: 'Arrows to steer. At the fire, slide your finger to aim the hose.', keys: Road.KEYS, pad: [['←', 'ArrowLeft', 'Left'], ['→', 'ArrowRight', 'Right'], ['↑', 'ArrowUp', 'Aim up'], ['↓', 'ArrowDown', 'Brake, or aim down']],
+  reset() { call = 1; score = 0; clock = 0; flash = 0; drive(); hud(); }, pointer(type, x, y, e) { if (mode === 'hose' && (e.pointerType === 'mouse' || type !== 'pointerup')) { nozzle.x = clamp(x, 10, W - 10); nozzle.y = clamp(y - (e.pointerType === 'touch' ? 40 : 0), 20, H * 0.78); } },
+  update(dt) {
+    clock += dt; note.left -= dt; const c = Road.input(game.held);
+    if (mode === 'drive') {
+      if (bump > 0) bump -= dt; blaze += dt * 1.6; road.drive(me, dt, { ...c, gas: true }, TRUCK); if (Math.floor(clock * 1.6) !== Math.floor((clock - dt) * 1.6)) Arcade.beep(Math.floor(clock * 1.6) % 2 ? 620 : 470, 480, { type: 'triangle', vol: 0.025 });
+      for (const o of cars) { // drivers hear the siren and pull over, some later than others
+        const gap = o.z - me.z; o.z += o.v * dt; if (gap > 0 && gap < 5200 - o.slow * 3400) { o.x += ((o.x || (me.x > 0 ? -0.1 : 0.1)) > 0 ? 1 : -1) * dt * 0.75; o.x = clamp(o.x, -0.86, 0.86); o.v = Math.max(1500, o.v - 1600 * dt); }
+        if (bump <= 0 && me.v > o.v && road.touching(me, o, o.kind === 'car' ? 430 : 480, 360)) { me.v = o.v * 0.5; me.z = o.z - 370; bump = 0.8; blaze += 4; note = { text: 'Bump!', left: 0.8 }; Arcade.beep(150, 260, { to: 60, type: 'sawtooth', vol: 0.06 }); }
+      }
+      if (bump <= 0) for (let k = 0; k < 2; k++) for (const t of road.at(me.z + k * SEG).things) if (t.bad && road.touching(me, t, 310, 200)) { road.remove(t); me.v *= 0.6; bump = 0.5; blaze += 2; note = { text: 'Mind the cones!', left: 0.8 }; Arcade.beep(170, 180, { to: 70, vol: 0.05 }); break; }
+      if (me.z >= goal) { const quick = Math.max(0, Math.round(30 - blaze) * 5); score += 100 + quick; arrive(); } hud(); return;
+    }
+    nozzle.x = clamp(nozzle.x + ((c.right ? 1 : 0) - (c.left ? 1 : 0)) * 430 * dt, 10, W - 10); nozzle.y = clamp(nozzle.y + ((c.brake ? 1 : 0) - (c.gas ? 1 : 0)) * 430 * dt, 20, H * 0.78); water -= dt * 2.3;
+    if (Math.floor(clock * 14) !== Math.floor((clock - dt) * 14)) Arcade.beep(900 + Math.random() * 900, 40, { type: 'sine', vol: 0.006 }); drops = drops.filter(d => (d.left -= dt) > 0); for (const d of drops) { d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 700 * dt; } if (drops.length < 40) drops.push({ x: nozzle.x, y: nozzle.y, vx: (Math.random() - 0.5) * 260, vy: -Math.random() * 180, left: 0.4 });
+    fires.forEach((f, i) => {
+      if (f <= 0) return; const [x, y] = wall.at(i), wet = Math.hypot(x - nozzle.x, y - nozzle.y) < 52; fires[i] = wet ? f - 62 * dt : Math.min(100, f + (4 + call * 0.4) * dt);
+      if (fires[i] <= 0) { fires[i] = 0; score += 50; Arcade.beep(420, 180, { to: 760, type: 'triangle', vol: 0.07 }); }
+      else if (f > 85 && !wet && Math.random() < dt * 0.09) { const near = [i - 1, i + 1, i - wall.cols, i + wall.cols].filter(k => k >= 0 && k < fires.length && !fires[k] && (Math.abs(k - i) !== 1 || Math.floor(k / wall.cols) === Math.floor(i / wall.cols))); if (near.length) fires[any(near)] = 30; }
+    });
+    if (!fires.some(f => f > 0)) { const extra = Math.round(water) * 3; score += 200 + extra; call++; drive(); note = { text: `Fire out! +${200 + extra}. Another call!`, left: 2.4 }; Arcade.beep(520, 450, { to: 1040, type: 'triangle', vol: 0.09 }); }
+    else if (water <= 0) { water = 0; end('Out of water', 'The tank is empty.'); return; } hud();
+  },
+  draw(ctx) {
+    if (mode === 'drive') { road.draw(ctx, me, cars, { kind: 'engine', t: clock, lean: me.steer * 0.04, brake: Road.input(game.held).brake, up: bump > 0 ? Math.abs(Math.sin(bump * 25)) * 0.25 : 0 }); Road.dial(ctx, me.v / 82); box(ctx, 14, H - 74, 190, 58, 16, '#15171ccc'); text(ctx, `Fire: ${Math.max(0, Math.round((goal - me.z) / 100))} m`, 109, H - 44, 21, '#ffd23f'); if (game.state === 'playing') Road.banner(ctx, note); return; }
+    ctx.fillStyle = '#2b2f55'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#3a3f6b'; for (let i = 0; i < 9; i++) ctx.fillRect(i * W / 8 - 40, H * (0.3 + (i * 37 % 20) / 60), W / 10, H); ctx.fillStyle = '#4b4f5e'; ctx.fillRect(0, H * 0.8, W, H); const { x, w, top, h, cols, rows } = wall; box(ctx, x - 12, top - 22, w + 24, H * 0.8 - top + 22, 6, '#b5694c'); box(ctx, x - 20, top - 30, w + 40, 16, 4, '#7d4431');
+    fires.forEach((f, i) => {
+      const [cx, cy] = wall.at(i), ww = Math.min(66, w / cols - 26), hh = Math.min(78, h / rows - 26); box(ctx, cx - ww / 2 - 4, cy - hh / 2 - 4, ww + 8, hh + 8, 3, '#e9d7bf'); box(ctx, cx - ww / 2, cy - hh / 2, ww, hh, 2, f > 0 ? '#5a1408' : '#9fd0ea'); if (f <= 0) { ctx.fillStyle = '#ffffff60'; ctx.fillRect(cx - 2, cy - hh / 2, 4, hh); return; }
+      const s = 0.35 + f / 100 * 0.95; for (const [a, b, r, col] of [[0, 8, 30, '#ff5a1f'], [-13, 14, 18, '#ff7a26'], [13, 13, 19, '#ff7a26'], [0, 14, 17, '#ffd23f']]) { const k = Math.sin(clock * 11 + i * 2 + a) * 5; ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(cx + (a - r * 0.8) * s, cy + (b + 12) * s); ctx.quadraticCurveTo(cx + (a - r) * s, cy + (b - r * 0.6) * s, cx + (a + k) * s, cy + (b - r * 2) * s); ctx.quadraticCurveTo(cx + (a + r) * s, cy + (b - r * 0.6) * s, cx + (a + r * 0.8) * s, cy + (b + 12) * s); ctx.fill(); }
+      ball(ctx, cx + Math.sin(clock * 2 + i) * 8, cy - 50 * s - (clock * 40 + i * 13) % 40, 10 * s, '#30343f55');
+    });
+    const bx = W / 2 + (nozzle.x - W / 2) * 0.3, by = H * 0.86; ctx.strokeStyle = '#7fd0f5'; ctx.lineWidth = 13; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(bx, by - 40); ctx.quadraticCurveTo((bx + nozzle.x) / 2, Math.min(nozzle.y, by) - 50, nozzle.x, nozzle.y); ctx.stroke(); ctx.strokeStyle = '#d8f3ff'; ctx.lineWidth = 5; ctx.stroke(); ctx.fillStyle = '#d8f3ff'; for (const d of drops) ctx.fillRect(d.x - 3, d.y - 3, 6, 6); ctx.strokeStyle = '#ffffffc0'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(nozzle.x, nozzle.y, 30, 0, 7); ctx.stroke();
+    box(ctx, W / 2 - 150, H - 92, 300, 66, 10, '#d9232e'); box(ctx, W / 2 + 84, H - 82, 52, 28, 5, '#bfe4f5'); box(ctx, W / 2 - 150, H - 54, 300, 8, 0, '#fff'); for (const k of [-100, 90]) { ball(ctx, W / 2 + k, H - 26, 20, '#16171d'); ball(ctx, W / 2 + k, H - 26, 8, '#c9cfdb'); } box(ctx, bx - 8, by - 44, 16, 46, 5, '#c9cfdb'); ball(ctx, W / 2 + 120, H - 96, 9, Math.floor(clock * 6) % 2 ? '#5cc8ff' : '#1d62c9');
+    box(ctx, 14, 14, 180, 36, 18, '#15171ccc'); text(ctx, 'Water', 50, 33, 16, '#fff'); box(ctx, 84, 26, 98, 12, 6, '#ffffff30'); box(ctx, 84, 26, Math.max(12, 98 * water / 100), 12, 6, water < 25 ? '#ff6b5e' : '#5cc8ff'); if (game.state === 'playing') { ctx.save(); ctx.translate(0, Road.phone ? 40 : 0); Road.banner(ctx, note); ctx.restore(); }
+  },
+});
+function hud() { game.ui.stat('call', call); game.ui.stat('gauge', mode === 'drive' ? `${Math.min(99, 20 + Math.round(blaze))}%` : `${fires.filter(f => f > 0).length} left`); game.ui.stat('score', score); game.ui.stat('best', Math.max(score, Arcade.best('fire') || 0)); }
+</script>
+</body>
+</html>

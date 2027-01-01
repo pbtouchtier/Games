@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#8a4b23">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Flick, pocket, cover the queen. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Carrom">
+<meta property="og:description" content="Flick, pocket, cover the queen. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/carrom.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Carrom</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #8a4b23; --ink: #fff; --field: #5b2f14; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script>
+const W = 600, H = 740, OY = 70, L = 36, RR = W - 36, COIN = 14, STRIKE = 19, HOLE = 25, BASE = 118, FRICTION = 430; // the square board sits between two strips, where each player slides the striker
+const POCKETS = [[L + 17, OY + L + 17], [RR - 17, OY + L + 17], [L + 17, OY + RR - 17], [RR - 17, OY + RR - 17]], SKILL = { easy: 0.05, medium: 0.022, hard: 0.006 };
+let mode = Arcade.store.get('carrom.mode', 'easy'); if (!(mode in SKILL) && mode !== 'two') mode = 'easy';
+let discs, striker, turn, phase, aim, drag, potted, queen, note, think, plan, clock, hold, power, angle; // phase: aim, roll. queen: {by, covered} once it is down
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), baseY = t => t ? OY + BASE : OY + W - BASE, name = t => mode === 'two' ? (t ? 'Black' : 'White') : t ? 'The computer' : 'You', left = t => discs.filter(d => d.side === t).length;
+const free = (x, y, r, skip) => !discs.some(d => d !== skip && Math.hypot(d.x - x, d.y - y) < d.r + r + 0.5);
+const coin = (side, x, y) => ({ side, x, y, vx: 0, vy: 0, r: COIN, m: 1 });
+function ready(t) { turn = t; phase = 'aim'; aim = drag = null; potted = []; angle = t ? Math.PI / 2 : -Math.PI / 2; power = 0.6; const y = baseY(t); let x = W / 2; for (let k = 0; !free(x, y, STRIKE) && k < 40; k++) x = clamp(W / 2 + (k % 2 ? 1 : -1) * k * 9, 120, W - 120); striker = { x, y, vx: 0, vy: 0, r: STRIKE, m: 2.3, on: true }; think = 0.9; plan = null; hud(); }
+function hud() { game.ui.stat('score', left(0)); game.ui.stat('foe', left(1)); }
+function home(side) { for (let r = 0; r < 200; r += 7) for (let a = 0; a < 12; a++) { const x = W / 2 + Math.cos(a / 12 * 6.283) * r, y = OY + W / 2 + Math.sin(a / 12 * 6.283) * r; if (free(x, y, COIN)) { discs.push(coin(side, x, y)); return; } } }
+function shoot(a, p) { striker.vx = Math.cos(a) * p * 1750; striker.vy = Math.sin(a) * p * 1750; phase = 'roll'; aim = drag = null; Arcade.beep(240, 70, { type: 'square', vol: 0.04 }); }
+function settle() { // everything has stopped: work out what the shot earned
+  const mine = potted.filter(d => d.side === turn).length, red = potted.some(d => d.side === 2), foul = potted.includes(striker); let again = mine > 0 || red, text = '';
+  if (red) queen = { by: turn, covered: false };
+  if (foul) { again = false; text = 'Foul! The striker went in.'; if (queen && !queen.covered && queen.by === turn) { queen = null; home(2); } if (9 - left(turn) > 0) home(turn); }
+  else if (queen && !queen.covered && queen.by === turn) { if (mine) { queen.covered = true; text = 'The queen is covered!'; } else if (red) text = 'The queen! Now cover it with one of yours.'; else { queen = null; home(2); text = 'Not covered. The queen goes back.'; } }
+  const won = [turn, 1 - turn].find(t => !left(t)); if (won !== undefined) { const points = left(1 - won) + (queen?.covered && queen.by === won ? 3 : 0); if (mode !== 'two' && !won) Arcade.best('carrom', (Arcade.best('carrom') || 0) + 1); hud(); game.over(mode === 'two' ? `${name(won)} wins!` : won ? 'The computer wins' : 'You win!', `All pieces down, ${points} point${points === 1 ? '' : 's'}.`); return; }
+  ready(again ? turn : 1 - turn); note = { text: text || (again ? `${name(turn)} ${name(turn) === 'You' ? 'go' : 'goes'} again` : mode === 'two' ? `${name(turn)}’s turn` : turn ? '' : 'Your turn'), left: 1.7 };
+}
+// Is the straight path from a to b clear for a disc of radius r?
+function clear(ax, ay, bx, by, r, skip) { const dx = bx - ax, dy = by - ay, n = dx * dx + dy * dy; return !discs.some(d => { if (d === skip) return false; const t = clamp(((d.x - ax) * dx + (d.y - ay) * dy) / n, 0, 1); return Math.hypot(ax + dx * t - d.x, ay + dy * t - d.y) < d.r + r - 1; }); }
+function choose() { // the computer tries every piece, pocket and starting place
+  let best = null; const y = baseY(turn), targets = discs.filter(d => d.side === turn || (d.side === 2 && left(turn) > 1));
+  for (const d of targets) for (const [px, py] of POCKETS) { const a = Math.atan2(py - d.y, px - d.x), gx = d.x - Math.cos(a) * (COIN + STRIKE), gy = d.y - Math.sin(a) * (COIN + STRIKE); if (!clear(d.x, d.y, px, py, COIN, d)) continue;
+    for (let x = 120; x <= W - 120; x += 20) { if (!free(x, y, STRIKE)) continue; const s = Math.atan2(gy - y, gx - x), cut = Math.cos(s - a); if (cut < 0.4 || !clear(x, y, gx, gy, STRIKE, d)) continue; const far = Math.hypot(gx - x, gy - y), run = Math.hypot(px - d.x, py - d.y), v = cut * 400 - far * 0.3 - run * 0.45 + (d.side === 2 ? 40 : 0); if (!best || v > best.v) best = { v, x, a: s, p: clamp(Math.sqrt(2 * FRICTION * (run + 60)) / cut / 1750 * 0.95 + Math.sqrt(far) * 0.009, 0.28, 1) }; } }
+  if (!best) { const d = targets[Math.floor(Math.random() * targets.length)]; let x = W / 2; for (let i = 0; i < 20 && !free(x, y, STRIKE); i++) x = 120 + Math.random() * (W - 240); best = { x, a: Math.atan2(d.y - y, d.x - x), p: 0.75 + Math.random() * 0.25 }; } best.a += (Math.random() - 0.5) * 2 * SKILL[mode]; return best;
+}
+function physics(dt) {
+  const all = striker.on ? [...discs, striker] : discs.slice(), fast = Math.max(...all.map(d => Math.hypot(d.vx, d.vy))), n = Math.max(1, Math.ceil(fast * dt / 5)), t = dt / n;
+  for (let s = 0; s < n; s++) {
+    for (const d of all) { if (d.gone) continue; const v = Math.hypot(d.vx, d.vy); if (v) { const k = Math.max(0, v - FRICTION * t) / v; d.vx *= k; d.vy *= k; } d.x += d.vx * t; d.y += d.vy * t; const x0 = L + d.r, x1 = RR - d.r, y0 = OY + L + d.r, y1 = OY + RR - d.r; if (d.x < x0 || d.x > x1) { d.x = clamp(d.x, x0, x1); d.vx *= -0.78; if (v > 120) Arcade.beep(150, 25, { vol: 0.015 }); } if (d.y < y0 || d.y > y1) { d.y = clamp(d.y, y0, y1); d.vy *= -0.78; if (v > 120) Arcade.beep(150, 25, { vol: 0.015 }); }
+      for (const [px, py] of POCKETS) if (Math.hypot(d.x - px, d.y - py) < HOLE - 4) { d.gone = true; potted.push(d); d.vx = d.vy = 0; if (d === striker) striker.on = false; Arcade.beep(d === striker ? 200 : 420, 200, { to: d === striker ? 80 : 640, type: 'triangle', vol: 0.07 }); } }
+    for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; if (a.gone || b.gone) continue; const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 0.01, gap = a.r + b.r - d; if (gap <= 0) continue; const nx = dx / d, ny = dy / d, sum = a.m + b.m; a.x -= nx * gap * b.m / sum; a.y -= ny * gap * b.m / sum; b.x += nx * gap * a.m / sum; b.y += ny * gap * a.m / sum; const into = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny; if (into > 0) { const p = 1.93 * into / sum; a.vx -= p * b.m * nx; a.vy -= p * b.m * ny; b.vx += p * a.m * nx; b.vy += p * a.m * ny; if (into > 60) Arcade.beep(520 + Math.random() * 120, 22, { vol: Math.min(0.05, into / 16000) }); } }
+  }
+  discs = discs.filter(d => !d.gone); hud(); if (![...discs, striker].some(d => Math.hypot(d.vx, d.vy) > 0)) settle();
+}
+const human = () => mode === 'two' || turn === 0;
+const game = Arcade.canvasGame({
+  id: 'carrom-left', title: 'Carrom', width: W, height: H, stats: { score: 'You', foe: 'Computer' }, intro: 'You play white. Slide the striker along the strip, then drag on the board to aim. Let go to shoot. First to pocket all nine wins.',
+  hint: '← → move the striker, A and D turn it, ↑ ↓ set the power, Space shoots. Or use the mouse.', touchHint: 'Slide the striker on the strip, then drag on the board to aim. Let go to shoot.', keys: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyA', 'KeyD', 'Space'],
+  reset() { discs = [coin(2, W / 2, OY + W / 2)]; for (const [n, r, off] of [[6, COIN * 2 + 0.6, 0], [12, COIN * 4 + 1.2, 0.26]]) for (let i = 0; i < n; i++) discs.push(coin(i % 2, W / 2 + Math.cos(i / n * 6.2832 + off) * r, OY + W / 2 + Math.sin(i / n * 6.2832 + off) * r)); queen = null; clock = 0; hold = false; ready(0); note = { text: mode === 'two' ? 'White starts' : 'You start', left: 1.8 }; },
+  press(code) { if (code === 'Space' && phase === 'aim' && human()) shoot(angle, power); },
+  pointer(type, x, y) {
+    if (phase !== 'aim' || !human()) return; const strip = turn ? y < OY + 8 : y > OY + W - 8;
+    if (type === 'pointerdown') drag = strip || Math.hypot(x - striker.x, y - striker.y) < 30 ? { slide: true } : { slide: false }; if (!drag) return;
+    if (drag.slide) { if (type !== 'pointerup') slide(x); else drag = null; return; } const d = Math.hypot(x - striker.x, y - striker.y); aim = { x, y }; angle = Math.atan2(y - striker.y, x - striker.x); power = clamp((d - 30) / 330, 0, 1); if (type === 'pointerup') { aim = drag = null; if (power > 0.04) shoot(angle, Math.max(0.15, power)); else power = 0.6; }
+  },
+  update(dt) {
+    clock += dt; if (note) note.left -= dt; if (phase === 'roll') return physics(dt);
+    if (human()) { const h = c => game.held.has(c) ? 1 : 0, mx = h('ArrowRight') - h('ArrowLeft'), a = h('KeyD') - h('KeyA'), p = h('ArrowUp') - h('ArrowDown'); if (mx) slide(striker.x + mx * 240 * dt); if (a) angle += a * 1.1 * dt; if (p) power = clamp(power + p * 0.7 * dt, 0.15, 1); return; }
+    think -= dt; if (!plan && think < 0.6) plan = choose(); if (plan) { striker.x += clamp(plan.x - striker.x, -500 * dt, 500 * dt); angle = plan.a; power = plan.p; if (think <= 0 && Math.abs(striker.x - plan.x) < 1) shoot(plan.a, plan.p); }
+  },
+  draw(ctx) {
+    const box = (x, y, w, h, r, f) => { ctx.fillStyle = f; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); ctx.fill(); }, ball = (x, y, r, f) => { ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }, ring = (x, y, r, w, f) => { ctx.strokeStyle = f; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); };
+    ctx.fillStyle = '#5b2f14'; ctx.fillRect(0, 0, W, H); box(4, OY + 4, W - 8, W - 8, 14, '#3a1c0a'); box(L, OY + L, W - 2 * L, W - 2 * L, 3, '#f0cf98'); const cx = W / 2, cy = OY + W / 2; for (const [x, y] of POCKETS) ball(x, y, HOLE, '#1c0e05');
+    ctx.strokeStyle = '#7a3b1c'; ctx.lineWidth = 2.5; for (const s of [0, 1, 2, 3]) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(s * Math.PI / 2); const y = W / 2 - BASE; ctx.beginPath(); ctx.moveTo(-178, y - 15); ctx.lineTo(178, y - 15); ctx.moveTo(-178, y + 15); ctx.lineTo(178, y + 15); ctx.stroke(); for (const x of [-180, 180]) { ball(x, y, 15, '#c0392b'); ring(x, y, 15, 2.5, '#7a3b1c'); } ctx.strokeStyle = '#7a3b1c'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(95, 95); ctx.lineTo(215, 215); ctx.stroke(); ring(112, 112, 16, 2.5, '#7a3b1c'); ctx.restore(); } ring(cx, cy, 76, 3, '#7a3b1c'); ring(cx, cy, 16, 3, '#c0392b');
+    for (const t of [0, 1]) { const y = t ? 35 : H - 35, mine = turn === t && phase === 'aim' && human(); box(110, y - 9, W - 220, 18, 9, mine ? '#e9c48d' : '#7a4a2a'); if (mine && (drag?.slide || clock % 1.6 < 1)) { ctx.fillStyle = '#5b2f14'; ctx.font = '700 15px Futura, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('◀  slide  ▶', cx, y + 1); } if (mine) ball(striker.x, y, 17, '#ffd23f'); for (let i = 0; i < 9 - left(t); i++) ball(18 + (i % 4) * 22, y - 11 + Math.floor(i / 4) * 12, 8, t ? '#2b2421' : '#fff8ea'); if (queen?.covered && queen.by === t) ball(W - 40, y, 13, '#d9233f'); }
+    for (const d of discs) { const [a, b] = [['#fff8ea', '#d9c6a0'], ['#2b2421', '#574a44'], ['#d9233f', '#ff8a9c']][d.side]; ball(d.x + 1.5, d.y + 3, d.r, '#00000038'); ball(d.x, d.y, d.r, a); ring(d.x, d.y, d.r * 0.62, 2, b); }
+    if (phase === 'aim' && (human() || plan)) { const show = aim || !matchMedia('(pointer: coarse)').matches || !human(); if (show && power > 0.02) { const ux = Math.cos(angle), uy = Math.sin(angle); let reach = 700; for (const d of discs) { const fx = d.x - striker.x, fy = d.y - striker.y, f = fx * ux + fy * uy, off = Math.abs(fx * uy - fy * ux), r = d.r + STRIKE; if (f > 0 && off < r) reach = Math.min(reach, f - Math.sqrt(r * r - off * off)); } for (const [p, u, lo, hi] of [[striker.x, ux, L + STRIKE, RR - STRIKE], [striker.y, uy, OY + L + STRIKE, OY + RR - STRIKE]]) if (u) reach = Math.min(reach, ((u > 0 ? hi : lo) - p) / u); ctx.strokeStyle = '#1769e0'; ctx.lineWidth = 3; ctx.setLineDash([9, 8]); ctx.beginPath(); ctx.moveTo(striker.x, striker.y); ctx.lineTo(striker.x + ux * reach, striker.y + uy * reach); ctx.stroke(); ctx.setLineDash([]); ring(striker.x + ux * reach, striker.y + uy * reach, STRIKE, 2.5, '#1769e0'); box(striker.x - 34, striker.y + (turn ? -44 : 32), 68, 10, 5, '#00000040'); box(striker.x - 34, striker.y + (turn ? -44 : 32), Math.max(10, 68 * power), 10, 5, power > 0.75 ? '#e2432e' : '#1f9a4f'); } }
+    if (striker.on) { ball(striker.x + 2, striker.y + 4, STRIKE, '#00000038'); ball(striker.x, striker.y, STRIKE, '#ffd23f'); ring(striker.x, striker.y, STRIKE * 0.65, 2.5, '#e2432e'); ball(striker.x, striker.y, 4, '#e2432e'); }
+    if (note?.text && note.left > 0 && game.state === 'playing') { ctx.globalAlpha = Math.min(1, note.left * 2); ctx.font = '700 25px Futura, "Century Gothic", sans-serif'; const w = ctx.measureText(note.text).width + 40; box(cx - w / 2, cy - 112, w, 46, 23, '#15171ce6'); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(note.text, cx, cy - 88); ctx.globalAlpha = 1; }
+  },
+});
+function slide(x) { x = clamp(x, 120, W - 120); if (free(x, striker.y, STRIKE)) striker.x = x; }
+const picker = document.createElement('select'); picker.setAttribute('aria-label', 'Opponent'); picker.innerHTML = '<option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option><option value="two">2 players</option>'; picker.value = mode; game.ui.$('.tools').prepend(picker);
+function names() { const [a, b] = document.querySelectorAll('.stats dt'); a.textContent = mode === 'two' ? 'White' : 'You'; b.textContent = mode === 'two' ? 'Black' : 'Computer'; } picker.onchange = () => { mode = picker.value; Arcade.store.set('carrom.mode', mode); names(); picker.blur(); game.start(); }; names();
+</script>
+</body>
+</html>

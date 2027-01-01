@@ -37,15 +37,29 @@ const Arcade = (() => {
 
   // Opened from a home screen icon, so there are no browser bars to hide.
   const installed = matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
-  const canFill = !installed && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled); // false on iPhones
-  const filled = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  // While the menu is in full screen it opens games in a frame, because loading a new page would end full screen.
+  const host = (() => { try { return parent !== self && parent.document.getElementById('scene') ? parent.document : document; } catch { return document; } })();
+  const canFill = !installed && !!(host.fullscreenEnabled || host.webkitFullscreenEnabled); // false on iPhones
+  const filled = () => !!(host.fullscreenElement || host.webkitFullscreenElement);
   async function toggleFull() {
-    const root = document.documentElement;
+    const root = host.documentElement;
     try {
-      if (filled()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      if (filled()) await (host.exitFullscreen || host.webkitExitFullscreen).call(host);
       else await (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
     } catch { /* the browser said no */ }
   }
+
+  // Wires up a full screen button. Used by every game and by the menu.
+  function fullButton(b) {
+    b.hidden = !canFill; b.onclick = e => { toggleFull(); if (e.detail > 0) b.blur(); };
+    const show = () => { b.setAttribute('aria-pressed', filled()); b.setAttribute('aria-label', filled() ? 'Leave full screen' : 'Full screen'); };
+    for (const type of ['fullscreenchange', 'webkitfullscreenchange']) { host.addEventListener(type, show); addEventListener('pagehide', () => host.removeEventListener(type, show)); } show();
+  }
+
+  // Keep a copy of the games for playing offline. Not on a local test server, where it would answer for other projects too.
+  const here = document.currentScript.src, local = /^(localhost|127\.|\[::1)/.test(location.hostname) && !store.get('testOffline', false);
+  const offline = 'serviceWorker' in navigator && location.protocol.startsWith('http') && !local;
+  if (offline) addEventListener('load', () => { navigator.serviceWorker.register(new URL('../sw.js', here)).then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage('collect')).catch(() => {}); });
 
   // Upright phones have height to spare, so games can ask for a taller field than usual.
   // Returns a height between normal and max, in the game's own units. buttons: the game has a row of on-screen buttons.
@@ -68,7 +82,7 @@ const Arcade = (() => {
           <button type="button" data-act="sound"></button>
           <button type="button" data-act="new">New game</button>
         </div>
-        <button type="button" class="full" aria-label="Full screen" aria-pressed="false" ${canFill ? '' : 'hidden'}>
+        <button type="button" class="full" aria-label="Full screen" aria-pressed="false">
           <svg viewBox="0 0 20 20" aria-hidden="true"><path class="out" d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/><path class="in" d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg>
         </button>
       </header>
@@ -88,11 +102,10 @@ const Arcade = (() => {
     // A mouse click shouldn't leave focus on a toolbar button, or Space would press it mid-game.
     $('.tools').addEventListener('click', e => { if (e.detail > 0 && e.target.tagName === 'BUTTON') e.target.blur(); });
 
-    const full = $('.full');
-    full.onclick = e => { toggleFull(); if (e.detail > 0) full.blur(); };
-    for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => {
-      full.setAttribute('aria-pressed', filled()); full.setAttribute('aria-label', filled() ? 'Leave full screen' : 'Full screen');
-    });
+    fullButton($('.full'));
+    // Remembered for the menu's Recently played row.
+    const path = location.pathname.split('/').slice(-2).join('/'), recent = store.get('home.recent', []);
+    store.set('home.recent', [{ path, title: o.title, bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() }, ...(Array.isArray(recent) ? recent : []).filter(r => r.path !== path)].slice(0, 10));
 
     const fire = () => { if (onGo && performance.now() >= lockedUntil) { const f = onGo; hide(); f(); } };
     go.onclick = fire;
@@ -227,5 +240,5 @@ const Arcade = (() => {
     };
   }
 
-  return { store, best, beep, shell, swipe, canvasGame, fieldHeight, installed };
+  return { store, best, beep, shell, swipe, canvasGame, fieldHeight, installed, fullButton, filled, offline };
 })();

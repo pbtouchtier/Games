@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffb7c9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Drag the pieces to finish the picture. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Jigsaw">
+<meta property="og:description" content="Drag the pieces to finish the picture. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/jigsaw.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Jigsaw</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
+<style>
+:root { --bg: #ffb7c9; --ink: #47142a; --field: #fffaf0; --field-ink: #47142a; --pop: #c2185b; --pop-ink: #fff; }
+.sheet { touch-action: none; } .piece { cursor: grab; } .piece.in { cursor: default; } .piece.home { transition: transform .22s; } .edge { fill: none; stroke: #47142a; stroke-width: .7; stroke-linejoin: round; } .piece.in .edge { stroke: #ffffff70; stroke-width: .4; } .piece:focus-visible { outline: none; } .piece:focus-visible .edge { stroke-width: 2; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
+<script>
+// Every picture is 120 by 90, drawn from plain shapes and emoji.
+const pic = (sky, ground, line, ...bits) => `<rect width="120" height="90" fill="${sky}"/><path d="M0 ${line}Q30 ${line - 9} 60 ${line}T120 ${line - 2}V90H0z" fill="${ground}"/>` + bits.map(([e, x, y, s]) => `<text x="${x}" y="${y}" font-size="${s}" text-anchor="middle" dominant-baseline="central">${e}</text>`).join('');
+const PICTURES = { Farm: pic('#8bdaf8', '#7ccb63', 48, ['🌞', 102, 17, 24], ['🏡', 30, 34, 36], ['🌳', 93, 46, 34], ['🐄', 60, 63, 30], ['🐔', 22, 74, 18], ['🐖', 98, 76, 21]), Sea: pic('#bfeaf7', '#1f86c9', 34, ['⛵', 34, 25, 32], ['🌞', 100, 15, 22], ['🐳', 84, 51, 34], ['🐠', 28, 62, 22], ['🐙', 58, 76, 24], ['🐢', 102, 78, 18]), Space: pic('#1b2352', '#6a5acd', 74, ['🚀', 58, 38, 44], ['🪐', 98, 22, 28], ['🌙', 20, 20, 25], ['⭐', 24, 54, 15], ['👽', 100, 72, 24], ['⭐', 78, 60, 11]), Jungle: pic('#c9f0b8', '#3f9b4f', 56, ['🌴', 18, 34, 44], ['🌴', 104, 32, 42], ['🦁', 60, 50, 38], ['🦜', 62, 14, 20], ['🐒', 29, 72, 23], ['🐍', 96, 76, 22]), Party: pic('#ffe8a3', '#ff8fb1', 66, ['🎈', 20, 26, 32], ['🎈', 100, 24, 30], ['🎂', 60, 50, 42], ['🎁', 24, 74, 23], ['🧸', 98, 71, 28], ['🎉', 60, 14, 18]), Road: pic('#aee3f7', '#7a8090', 60, ['🏠', 20, 40, 32], ['🌳', 100, 38, 34], ['🚌', 44, 70, 32], ['🚗', 92, 76, 24], ['🌈', 60, 20, 34]) };
+const SIZES = { 4: [2, 2], 6: [3, 2], 12: [4, 3], 20: [5, 4] }; let pieces = [], left = 0, turn = 0, held = null, last = '';
+const ui = Kids.game({ title: 'Jigsaw', intro: 'Drag the pieces to finish the picture.', tools: '<select aria-label="Pieces"><option value="4">4 pieces</option><option value="6">6 pieces</option><option value="12">12 pieces</option><option value="20">20 pieces</option></select>', again: 'New picture', start: next });
+ui.board.insertAdjacentHTML('afterbegin', '<svg class="sheet"></svg>'); const svg = ui.$('.sheet'); ui.$('select').onchange = () => ui.newButton.click();
+function shape(w, h, [t, r, b, l]) { // corner at 0,0. A tab is +1 (sticks out), -1 (cut in) or 0.
+  const k = Math.min(w, h), pts = []; const run = (x, y, dx, dy, len, bump) => { const nx = dy, ny = -dx, at = (a, o) => `${(x + dx * a * len + nx * o * k * bump).toFixed(2)} ${(y + dy * a * len + ny * o * k * bump).toFixed(2)}`; if (bump) pts.push(`L${at(0.38, 0)}C${at(0.42, 0.06)} ${at(0.3, 0.24)} ${at(0.5, 0.24)}S${at(0.58, 0.06)} ${at(0.62, 0)}`); pts.push(`L${at(1, 0)}`); };
+  run(0, 0, 1, 0, w, t); run(w, 0, 0, 1, h, r); run(w, h, -1, 0, w, b); run(0, h, 0, -1, h, l); return `M0 0${pts.join('')}Z`;
+}
+function next() {
+  turn++; held = null; let name; do name = Kids.any(Object.keys(PICTURES)); while (name === last); last = name; const [cols, rows] = SIZES[ui.$('select').value], w = 120 / cols, h = 90 / rows, tall = ui.board.clientHeight > ui.board.clientWidth * 0.95;
+  const V = tall ? { w: 128, h: 214 } : { w: 268, h: 100 }; svg.setAttribute('viewBox', `0 0 ${V.w} ${V.h}`); const ox = 4, oy = 5, across = Array.from({ length: rows }, () => Array.from({ length: cols - 1 }, () => Kids.any([-1, 1]))), down = Array.from({ length: rows - 1 }, () => Array.from({ length: cols }, () => Kids.any([-1, 1])));
+  svg.innerHTML = `<defs><g id="pic">${PICTURES[name]}</g></defs><rect x="${ox - 1}" y="${oy - 1}" width="122" height="92" rx="2" fill="#fffaf0" stroke="#47142a" stroke-width="1"/><g transform="translate(${ox} ${oy})" opacity=".2"><use href="#pic"/></g>`;
+  const gw = 120 / cols, gh = (tall ? 104 : 90) / rows; pieces = []; left = cols * rows;
+  let slots; do slots = Kids.mix(Array.from({ length: cols * rows }, (_, i) => i)); while (slots.filter((v, i) => v === i).length > cols * rows / 4);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
+    const i = y * cols + x, tabs = [y ? -down[y - 1][x] : 0, x < cols - 1 ? across[y][x] : 0, y < rows - 1 ? down[y][x] : 0, x ? -across[y][x - 1] : 0], d = shape(w, h, tabs), g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), s = slots[i];
+    g.setAttribute('class', 'piece'); g.setAttribute('tabindex', 0); g.setAttribute('role', 'button'); g.setAttribute('aria-label', `Piece ${i + 1}`);
+    g.innerHTML = `<clipPath id="c${turn}-${i}"><path d="${d}"/></clipPath><g clip-path="url(#c${turn}-${i})"><use href="#pic" x="${-x * w}" y="${-y * h}"/></g><path class="edge" d="${d}"/>`; svg.append(g);
+    const p = { g, goal: [ox + x * w, oy + y * h], home: [(tall ? 4 : 142) + s % cols * gw + (Math.random() - 0.5) * 2, (tall ? 106 : 5) + Math.floor(s / cols) * gh] }; pieces.push(p); put(p, p.home); g.onpointerdown = e => grab(p, e); g.onkeydown = e => { if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); drop(p, p.goal); } };
+  }
+  Kids.say(`${name}. Make the picture`);
+}
+const put = (p, [x, y]) => { p.at = [x, y]; p.g.style.transform = `translate(${x}px, ${y}px)`; }, where = e => { const m = svg.getScreenCTM(); return [(e.clientX - m.e) / m.a, (e.clientY - m.f) / m.d]; };
+function grab(p, e) { if (p.done || held) return; const [x, y] = where(e); held = { p, dx: p.at[0] - x, dy: p.at[1] - y }; p.g.setPointerCapture(e.pointerId); p.g.classList.remove('home'); svg.append(p.g); p.g.onpointermove = v => { if (held?.p !== p) return; const [a, b] = where(v); put(p, [a + held.dx, b + held.dy]); }; p.g.onpointerup = p.g.onpointercancel = () => { if (held?.p !== p) return; held = null; drop(p, p.at); }; }
+function drop(p, [x, y]) {
+  if (p.done) return; p.g.classList.add('home'); const near = 90 / SIZES[ui.$('select').value][1] * 0.42; if (Math.hypot(x - p.goal[0], y - p.goal[1]) > near) { const V = svg.viewBox.baseVal; put(p, [Math.max(-4, Math.min(V.width - 20, x)), Math.max(-4, Math.min(V.height - 16, y))]); return; }
+  put(p, p.goal); p.done = true; p.g.classList.add('in'); p.g.removeAttribute('tabindex'); svg.insertBefore(p.g, svg.querySelector('.piece')); left--; Arcade.beep(480, 140, { to: 720, type: 'triangle', vol: 0.08 });
+  if (!left) { const id = turn; ui.star(); setTimeout(() => { if (id === turn) next(); }, 3200); }
+}
+</script>
+</body>
+</html>

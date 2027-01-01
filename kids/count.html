@@ -10,17 +10,27 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Tap each one to count out loud, then pick the number. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Count">
+<meta property="og:description" content="Tap each one to count out loud, then pick the number. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/count.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Count</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
-<link rel="stylesheet" href="../shared/kids.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
 <style>
 :root { --bg: #ffb01f; --ink: #3a2100; --field: #fff; --field-ink: #3a2100; --pop: #1b66d1; --pop-ink: #fff; }
 .things button { border: 0; background: none; padding: 0; font-size: 1em; line-height: 1.1; touch-action: manipulation; } .things button.on { transform: scale(1.12) rotate(-6deg); filter: drop-shadow(0 0 6px #fff) drop-shadow(0 0 3px #1b66d1); }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/kids.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
 <script>
 const THINGS = [...'🍎🐟🌼🐥🍓🚗🐞🍪🦋🐢🎈🍌']; let last, tapped;
 const ui = Kids.quiz({

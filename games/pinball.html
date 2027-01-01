@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff2e7e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Keep the ball up. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Pinball">
+<meta property="og:description" content="Keep the ball up. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/pinball.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Pinball</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #ff2e7e; --ink: #fff; --field: #1a0b3d; --field-ink: #fff; --pop: #ffe14d; --pop-ink: #2a0a3a; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script>
+const W = 480, H = 780, BALL = 11, G = 980, LANE = 430, LEN = 68, FLIP = [{ x: 138, y: 676, dir: 1 }, { x: 302, y: 676, dir: -1 }], REST = 0.5, UP = -0.52;
+let ball, flips, score, balls, times, save, charge, pegs, lights, drops, targets, sparks, note, clock, stuck, touches;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const ARC = Array.from({ length: 25 }, (_, i) => { const a = Math.PI + i / 24 * Math.PI; return [240 + Math.cos(a) * 230, 240 + Math.sin(a) * 230]; });
+const WALLS = [...ARC.slice(1).map((p, i) => [...ARC[i], ...p]), [10, 240, 10, 780], [42, 556, 42, 614], [42, 614, 134, 668], [LANE, 240, LANE, 596], [398, 556, 398, 614], [398, 614, 306, 668], [470, 240, 470, 750], [LANE, 596, LANE, 750], [LANE, 750, 470, 750], [193, 118, 193, 156], [247, 118, 247, 156]];
+const SLINGS = [[[84, 486], [84, 552], [124, 582]], [[356, 486], [356, 552], [316, 582]]], GATE = [LANE, 240, 468, 208];
+function put() { ball = { x: 450, y: 735, vx: 0, vy: 0, live: false }; charge = 0; stuck = 0; }
+function add(n) { score += n * times; game.ui.stat('score', score); }
+const spark = (x, y, c, n = 8) => { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = 60 + Math.random() * 160; sparks.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, left: 0.4, c }); } };
+const near = (x, y, [ax, ay, bx, by]) => { const dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy), 0, 1); return [ax + dx * t, ay + dy * t, t]; };
+function bounce(px, py, r, e, kick = 0, sx = 0, sy = 0) { // pushes the ball out of a point and reflects it. sx, sy: how fast that point moves
+  const dx = ball.x - px, dy = ball.y - py, d = Math.hypot(dx, dy) || 0.01, gap = BALL + r - d; if (gap <= 0) return false; const nx = dx / d, ny = dy / d; ball.x += nx * gap; ball.y += ny * gap; const into = (ball.vx - sx) * nx + (ball.vy - sy) * ny; if (into < 0) { const k = -(1 + e) * into; ball.vx += nx * k; ball.vy += ny * k; } if (kick) { const out = ball.vx * nx + ball.vy * ny; if (out < kick) { ball.vx += nx * (kick - out); ball.vy += ny * (kick - out); } } return -into || 0.01;
+}
+function launch() { if (ball.live || charge <= 0) return; ball.vy = -(900 + charge * 620) * (0.985 + Math.random() * 0.03); ball.vx = 0; ball.live = true; ball.inside = false; save = 9; Arcade.beep(150, 260, { to: 700, vol: 0.05 }); charge = 0; }
+function step(t) {
+  flips.forEach((f, i) => { const goal = f.on ? UP : REST, was = f.a; f.a += clamp(goal - f.a, -(f.on ? 19 : 11) * t, 11 * t); f.w = (f.a - was) / t; });
+  if (!ball.live) return; ball.vy += G * t; const v = Math.hypot(ball.vx, ball.vy); if (v > 1650) { ball.vx *= 1650 / v; ball.vy *= 1650 / v; } ball.x += ball.vx * t; ball.y += ball.vy * t; if (ball.x < LANE - BALL - 2) ball.inside = true;
+  for (const w of WALLS) { const [x, y] = near(ball.x, ball.y, w); bounce(x, y, 2, 0.42); } if (ball.inside) { const [x, y] = near(ball.x, ball.y, GATE); bounce(x, y, 2, 0.4); }
+  SLINGS.forEach((s, i) => s.forEach((p, k) => { const q = s[(k + 1) % 3], [x, y, u] = near(ball.x, ball.y, [...p, ...q]), face = k === 2; if (bounce(x, y, 4, 0.5, face && u > 0.08 && u < 0.92 ? 470 : 0) && face) { if (!(s.hot > 0)) { add(20); Arcade.beep(300, 70, { to: 480, type: 'square', vol: 0.04 }); } s.hot = 0.15; } }));
+  for (const p of pegs) if (bounce(p.x, p.y, p.r, 0.6, 520)) { add(100); p.hot = 0.18; spark(p.x, p.y, p.c); Arcade.beep(p.tone, 90, { type: 'square', vol: 0.05 }); }
+  for (const d of drops) if (!d.down) { const [x, y] = near(ball.x, ball.y, [d.x, d.y, d.x, d.y + 32]); if (bounce(x, y, 4, 0.6)) { d.down = true; add(250); spark(d.x, d.y + 16, '#5cf0d0'); Arcade.beep(660, 120, { to: 880, type: 'triangle', vol: 0.07 }); if (drops.every(k => k.down)) { add(1500); note = { text: 'All targets! +1500', left: 1.6 }; for (const k of drops) k.back = 1.2; } } }
+  for (const g of targets) { const [x, y] = near(ball.x, ball.y, [g.x, g.y, g.x, g.y + 36]); if (bounce(x, y, 4, 0.7)) { if (!(g.hot > 0)) { add(150); Arcade.beep(520, 90, { type: 'triangle', vol: 0.06 }); } g.hot = 0.25; } }
+  lights.forEach((l, i) => { if (!l.on && Math.abs(ball.x - l.x) < 24 && Math.abs(ball.y - 137) < 12) { l.on = true; add(50); Arcade.beep(780 + i * 110, 110, { type: 'triangle', vol: 0.06 }); if (lights.every(k => k.on)) { times = Math.min(5, times + 1); note = { text: `All lights! Score ×${times}`, left: 1.6 }; for (const k of lights) k.on = false; } } });
+  for (const f of flips) { const a = f.a, tx = f.x + Math.cos(a) * LEN * f.dir, ty = f.y + Math.sin(a) * LEN, [x, y, u] = near(ball.x, ball.y, [f.x, f.y, tx, ty]), rx = x - f.x, ry = y - f.y, w = f.w * f.dir; if (bounce(x, y, 10 - u * 4, f.w < 0 ? 0.35 : 0.25, 0, -w * ry, w * rx)) f.hit = true; }
+}
+const game = Arcade.canvasGame({
+  id: 'pinball', title: 'Pinball', width: W, height: H, stats: { balls: 'Balls', times: 'Bonus', score: 'Score', best: 'Best' }, intro: 'Hold Launch and let go to send the ball up. Flip it back with the two flippers. Light all three lamps to raise the bonus.',
+  hint: '← → or A and D flip. Hold Space and let go to launch. P to pause.', touchHint: 'Tap the left or right half to flip. Hold Launch and let go.', keys: ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space', 'ArrowDown'], pad: [['◀', 'ArrowLeft', 'Left flipper'], ['Launch', 'Space'], ['▶', 'ArrowRight', 'Right flipper']],
+  reset() { score = 0; balls = 3; times = 1; clock = 0; sparks = []; touches = new Map(); flips = FLIP.map(f => ({ ...f, a: REST, w: 0, on: false })); pegs = [[140, 262, '#ffe14d', 440], [300, 262, '#5cc8ff', 550], [220, 352, '#ff6fa5', 660]].map(([x, y, c, tone]) => ({ x, y, r: 28, c, tone, hot: 0 })); lights = [166, 220, 274].map(x => ({ x, on: false })); drops = [330, 368, 406].map(y => ({ x: LANE - 7, y, down: false, back: 0 })); targets = [360, 404].map(y => ({ x: 17, y, hot: 0 })); save = 0; put(); note = { text: 'Hold Launch, then let go', left: 3 }; hud(); },
+  pointer(type, x, y, e) { const id = e.pointerId; if (type === 'pointerdown') touches.set(id, x < W / 2 ? 0 : 1); else if (type === 'pointerup') touches.delete(id); },
+  update(dt) {
+    clock += dt; if (note) note.left -= dt; const held = c => game.held.has(c), side = [...touches.values()], on = [held('ArrowLeft') || held('KeyA') || side.includes(0), held('ArrowRight') || held('KeyD') || side.includes(1)]; flips.forEach((f, i) => { if (on[i] && !f.on) Arcade.beep(190, 35, { vol: 0.03 }); f.on = on[i]; });
+    if (!ball.live) { if (held('Space') || held('ArrowDown') || touches.size) charge = Math.min(1, charge + dt * 1.1); else if (charge > 0) launch(); } if (save > 0 && ball.inside) save -= dt; for (const l of [...pegs, ...targets, ...SLINGS]) if (l.hot > 0) l.hot -= dt; for (const d of drops) if (d.back > 0 && (d.back -= dt) <= 0) d.down = false; for (const s of sparks) { s.x += s.vx * dt; s.y += s.vy * dt; s.left -= dt; } sparks = sparks.filter(s => s.left > 0);
+    const n = Math.max(8, Math.ceil(dt * 700)); for (let i = 0; i < n; i++) step(dt / n);
+    if (ball.live && !ball.inside && ball.y > 733 && Math.abs(ball.vy) < 60) { put(); return; } stuck = ball.live && Math.hypot(ball.vx, ball.vy) < 14 ? stuck + dt : 0; if (stuck > 1.6 && !flips.some(f => f.on)) { ball.vx = (Math.random() - 0.5) * 400; ball.vy = -320; stuck = 0; }
+    if (ball.y > H + 20) { if (save > 0) { put(); note = { text: 'Ball saved!', left: 1.5 }; save = 0; return; } balls--; times = 1; save = 0; for (const l of lights) l.on = false; hud(); Arcade.beep(300, 450, { to: 80, vol: 0.06 }); if (!balls) { const top = Arcade.best('pinball', score); game.over('Game over', `You scored ${score}${score && score === top ? ', your best yet' : ''}.`); return; } put(); note = { text: balls === 1 ? 'Last ball!' : `${balls} balls left`, left: 1.6 }; } hud();
+  },
+  draw(ctx) {
+    const disc = (x, y, r, f) => { ctx.fillStyle = f; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }; ctx.fillStyle = '#0e0526'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#2a1260'; ctx.beginPath(); ctx.moveTo(10, 780); ctx.lineTo(10, 240); for (const [x, y] of ARC) ctx.lineTo(x, y); ctx.lineTo(470, 780); ctx.fill(); ctx.fillStyle = '#3d1c86'; for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283 + 0.3; ctx.beginPath(); ctx.moveTo(220, 455); ctx.lineTo(220 + Math.cos(a) * 190, 455 + Math.sin(a) * 190); ctx.lineTo(220 + Math.cos(a + 0.3) * 190, 455 + Math.sin(a + 0.3) * 190); ctx.fill(); } disc(220, 455, 46, '#ff2e7e'); ctx.fillStyle = '#fff'; ctx.font = '700 32px Futura, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(`×${times}`, 220, 457); ctx.fillStyle = '#0e0526'; ctx.fillRect(LANE, 596, 40, 184); ctx.fillStyle = '#1f0c4c'; ctx.fillRect(LANE, 240, 40, 510); ctx.fillStyle = '#0e0526'; ctx.beginPath(); ctx.moveTo(42, 614); ctx.lineTo(134, 670); ctx.lineTo(134, H); ctx.lineTo(42, H); ctx.moveTo(398, 614); ctx.lineTo(306, 670); ctx.lineTo(306, H); ctx.lineTo(398, H); ctx.fill();
+    ctx.strokeStyle = '#8ff0ff'; ctx.lineWidth = 6; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); for (const [a, b, c, d] of WALLS) { ctx.moveTo(a, b); ctx.lineTo(c, d); } ctx.stroke(); if (ball.inside) { ctx.strokeStyle = '#ff6fa5'; ctx.beginPath(); ctx.moveTo(GATE[0], GATE[1]); ctx.lineTo(GATE[2], GATE[3]); ctx.stroke(); }
+    for (const l of lights) { if (l.on) disc(l.x, 137, 20, '#ffe14d50'); disc(l.x, 137, 12, l.on ? '#ffe14d' : '#5b3aa0'); } for (const s of SLINGS) { ctx.fillStyle = s.hot > 0 ? '#ffe14d' : '#ff7a26'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 4; ctx.beginPath(); for (const p of s) ctx.lineTo(...p); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    for (const p of pegs) { const r = p.r + (p.hot > 0 ? 5 : 0); disc(p.x, p.y, r + 5, p.c + '45'); disc(p.x, p.y, r, '#fff'); disc(p.x, p.y, r - 6, p.hot > 0 ? '#fff' : p.c); disc(p.x, p.y, 9, '#2a1260'); } ctx.lineWidth = 9; for (const d of drops) { ctx.strokeStyle = d.down ? '#3a2a6b' : '#5cf0d0'; ctx.beginPath(); ctx.moveTo(d.x + (d.down ? 4 : 0), d.y + 3); ctx.lineTo(d.x + (d.down ? 4 : 0), d.y + 29); ctx.stroke(); } for (const g of targets) { ctx.strokeStyle = g.hot > 0 ? '#fff' : '#ffb01f'; ctx.beginPath(); ctx.moveTo(g.x, g.y + 3); ctx.lineTo(g.x, g.y + 33); ctx.stroke(); }
+    for (const f of flips) { const tx = f.x + Math.cos(f.a) * LEN * f.dir, ty = f.y + Math.sin(f.a) * LEN, nx = -Math.sin(f.a) * f.dir, ny = Math.cos(f.a); ctx.fillStyle = '#ffe14d'; ctx.beginPath(); ctx.moveTo(f.x + nx * 10 * f.dir, f.y + ny * 10); ctx.lineTo(tx + nx * 6 * f.dir, ty + ny * 6); ctx.lineTo(tx - nx * 6 * f.dir, ty - ny * 6); ctx.lineTo(f.x - nx * 10 * f.dir, f.y - ny * 10); ctx.fill(); disc(f.x, f.y, 10, '#ffe14d'); disc(tx, ty, 6, '#ffe14d'); disc(f.x, f.y, 4, '#ff2e7e'); }
+    const spring = ball.live ? 0 : charge * 20; ctx.strokeStyle = '#c9cfdb'; ctx.lineWidth = 4; ctx.beginPath(); for (let i = 0; i <= 6; i++) ctx.lineTo(450 + (i % 2 ? 8 : -8), 750 + spring * 0.4 + i * (26 - spring) / 6); ctx.stroke(); if (charge > 0) { ctx.fillStyle = '#ffffff30'; ctx.fillRect(443, 600, 14, 110); ctx.fillStyle = charge > 0.8 ? '#ff5a5f' : '#4fdc85'; ctx.fillRect(443, 710 - 110 * charge, 14, 110 * charge); }
+    for (const s of sparks) { ctx.globalAlpha = s.left * 2.5; disc(s.x, s.y, 3, s.c); } ctx.globalAlpha = 1; disc(ball.x, ball.y + (ball.live ? 0 : spring * 0.4), BALL, '#dfe4ec'); disc(ball.x - 3, ball.y - 4 + (ball.live ? 0 : spring * 0.4), 4, '#fff');
+    if (save > 0 && ball.live) { ctx.fillStyle = '#4fdc85'; ctx.font = '700 15px Futura, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BALL SAVE', 220, 752); } if (note && note.left > 0 && game.state === 'playing') { ctx.font = '700 25px Futura, "Century Gothic", sans-serif'; const w = ctx.measureText(note.text).width + 40; ctx.fillStyle = '#15171ce6'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(220 - w / 2, 524, w, 46, 23); else ctx.rect(220 - w / 2, 524, w, 46); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(note.text, 220, 548); }
+  },
+});
+function hud() { game.ui.stat('balls', balls); game.ui.stat('times', `×${times}`); game.ui.stat('best', Math.max(score, Arcade.best('pinball') || 0)); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

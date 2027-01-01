@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5a9a3c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Cut the wheat. Mind the sheep. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Tractor Harvest">
+<meta property="og:description" content="Cut the wheat. Mind the sheep. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/tractor.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Tractor Harvest</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #5a9a3c; --ink: #fff; --field: #7a5a34; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
+<script>
+// Seen from above. Cut the wheat and tip it out at the barn before the sun goes down.
+const { W, H, any, clamp, box, ball, text } = Road, CELL = 30, COLS = Math.floor(W / CELL), ROWS = Math.floor(H / CELL), FULL = 120, BARN = { w: 150, h: 84 }, YARD = { x: 75, y: 128, r: 46 };
+let me, crop, total, cut, solid, sheep, bits, load, left, score, field, note, tip, aim;
+function plant() {
+  solid = []; const free = (x, y, r) => Math.hypot(x - YARD.x, y - YARD.y) > r + 100 && solid.every(s => Math.hypot(s.x - x, s.y - y) > s.r + r + 70);
+  for (let tries = 0; solid.length < 2 + Math.min(field, 5) && tries < 200; tries++) { const r = 20 + Math.random() * 24, x = 90 + Math.random() * (W - 180), y = 90 + Math.random() * (H - 180); if (free(x, y, r)) solid.push({ x, y, r, kind: any(['tree', 'pond', 'rock']) }); }
+  crop = Array.from({ length: ROWS }, (_, r) => Array.from({ length: COLS }, (_, c) => { const x = (c + 0.5) * CELL, y = (r + 0.5) * CELL; return (x < BARN.w + 20 && y < BARN.h + 20) || Math.hypot(x - YARD.x, y - YARD.y) < YARD.r + 24 || c === 0 || r === 0 || c === COLS - 1 || r === ROWS - 1 || solid.some(s => Math.hypot(s.x - x, s.y - y) < s.r + 32) ? 0 : 1; }));
+  total = crop.flat().filter(Boolean).length; cut = 0; sheep = Array.from({ length: Math.min(6, field) }, () => ({ x: W * (0.4 + Math.random() * 0.5), y: H * (0.2 + Math.random() * 0.7), a: Math.random() * 7, t: 0, hop: 0 }));
+  left = Math.round(total / 5.2) + 42 - Math.min(20, field * 2); note = { text: field === 1 ? 'Cut the wheat, then tip it at the barn' : `Field ${field}`, left: 2.6 };
+}
+const game = Arcade.canvasGame({
+  id: 'tractor', title: 'Tractor Harvest', width: W, height: H, home: '../index.html#drive', stats: { field: 'Field', load: 'Load', time: 'Time', score: 'Score' }, intro: 'Drive over the wheat to cut it. When the trailer is full, park by the barn to empty it. Mind the sheep!',
+  hint: 'Arrow keys to drive, or hold the mouse where you want to go. P to pause.', touchHint: 'Hold your finger where you want to go, or use the arrows.', keys: Road.KEYS, pad: [['←', 'ArrowLeft', 'Left'], ['→', 'ArrowRight', 'Right'], ['↑', 'ArrowUp', 'Up'], ['↓', 'ArrowDown', 'Down']],
+  reset() { field = 1; score = 0; load = 0; tip = 0; bits = []; aim = null; me = { x: YARD.x + 20, y: YARD.y, a: 0, v: 0, ta: 0 }; plant(); hud(); },
+  pointer(type, x, y) { aim = type === 'pointerup' || type === 'pointercancel' ? null : type === 'pointerdown' || aim ? { x, y } : null; },
+  update(dt) {
+    note.left -= dt; left -= dt; const c = Road.input(game.held); let dx = (c.right ? 1 : 0) - (c.left ? 1 : 0), dy = (c.brake ? 1 : 0) - (c.gas ? 1 : 0);
+    if (!dx && !dy && aim) { dx = aim.x - me.x; dy = aim.y - me.y; if (Math.hypot(dx, dy) < 26) dx = dy = 0; }
+    const go = dx || dy; if (go) { let turn = Math.atan2(dy, dx) - me.a; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); me.a += clamp(turn, -4.4 * dt, 4.4 * dt); me.v += ((Math.abs(turn) > 1.2 ? 90 : 190) - me.v) * Math.min(1, dt * 5); } else me.v *= Math.exp(-6 * dt);
+    me.x += Math.cos(me.a) * me.v * dt; me.y += Math.sin(me.a) * me.v * dt; me.x = clamp(me.x, 18, W - 18); me.y = clamp(me.y, 18, H - 18); let lag = me.a - me.ta; lag = Math.atan2(Math.sin(lag), Math.cos(lag)); me.ta += lag * Math.min(1, me.v * dt / 34);
+    if (me.x < BARN.w + 14 && me.y < BARN.h + 14) { if (BARN.w + 14 - me.x < BARN.h + 14 - me.y) me.x = BARN.w + 14; else me.y = BARN.h + 14; }
+    for (const s of solid) { const d = Math.hypot(me.x - s.x, me.y - s.y) || 1; if (d < s.r + 16) { me.x = s.x + (me.x - s.x) / d * (s.r + 16); me.y = s.y + (me.y - s.y) / d * (s.r + 16); } }
+    const hx = me.x + Math.cos(me.a) * 22, hy = me.y + Math.sin(me.a) * 22;
+    if (load < FULL) for (let r = Math.max(0, Math.floor((hy - 32) / CELL)); r <= Math.min(ROWS - 1, Math.floor((hy + 32) / CELL)); r++) for (let k = Math.max(0, Math.floor((hx - 32) / CELL)); k <= Math.min(COLS - 1, Math.floor((hx + 32) / CELL)); k++) if (crop[r][k] === 1 && Math.hypot((k + 0.5) * CELL - hx, (r + 0.5) * CELL - hy) < 31 && load < FULL) { crop[r][k] = 2; cut++; load++; score += 2; if (load % 3 === 0) Arcade.beep(150 + load, 30, { vol: 0.015 }); bits.push({ x: hx, y: hy, vx: (Math.random() - 0.5) * 120, vy: (Math.random() - 0.5) * 120, left: 0.4 }); if (load === FULL) { note = { text: 'Trailer full! Back to the barn', left: 2.4 }; Arcade.beep(420, 200, { to: 300, type: 'triangle', vol: 0.07 }); } }
+    for (const b of bits) { b.left -= dt; b.x += b.vx * dt; b.y += b.vy * dt; } bits = bits.filter(b => b.left > 0);
+    for (const s of sheep) { s.t -= dt; s.hop -= dt; if (s.t <= 0) { s.t = 1 + Math.random() * 2; s.a += (Math.random() - 0.5) * 2.5; } const v = s.hop > 0 ? 190 : 22; s.x += Math.cos(s.a) * v * dt; s.y += Math.sin(s.a) * v * dt; if (s.x < 170 || s.x > W - 30 || s.y < 30 || s.y > H - 30) { s.x = clamp(s.x, 170, W - 30); s.y = clamp(s.y, 30, H - 30); s.a += 2.4; } if (s.hop <= 0 && Math.hypot(s.x - me.x, s.y - me.y) < 32) { s.a = Math.atan2(s.y - me.y, s.x - me.x); s.hop = 0.6; me.v = 0; score = Math.max(0, score - 20); note = { text: 'Baa! Mind the sheep. −20', left: 1.2 }; Arcade.beep(420, 260, { to: 360, type: 'sawtooth', vol: 0.04 }); } }
+    if (load && Math.hypot(me.x - YARD.x, me.y - YARD.y) < YARD.r + 12) { tip -= dt; if (tip <= 0) { const n = Math.min(load, 5); load -= n; score += n * 3; tip = 0.05; Arcade.beep(330 + (FULL - load) * 3, 40, { type: 'triangle', vol: 0.05 }); } }
+    if (cut >= total * 0.97 && !load) { const extra = Math.round(Math.max(0, left)) * 5; score += 200 + extra; field++; plant(); note = { text: `Field done! +${200 + extra}`, left: 2.4 }; Arcade.beep(520, 450, { to: 1040, type: 'triangle', vol: 0.09 }); } else if (cut >= total * 0.97 && note.left < 0) note = { text: 'All cut! Tip the last load', left: 0.6 };
+    hud(); if (left <= 0) { const top = Arcade.best('tractor', score); game.over('The sun has set', `You reached field ${field} with ${score} points${score && score === top ? ', your best yet' : ''}.`); }
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#8fbf5c'; ctx.fillRect(0, 0, W, H);
+    for (let r = 0; r < ROWS; r++) for (let k = 0; k < COLS; k++) { const v = crop[r][k], x = k * CELL, y = r * CELL; if (!v) continue; ctx.fillStyle = v === 2 ? '#b98d55' : (r + k) % 2 ? '#f0c23c' : '#eab932'; ctx.fillRect(x, y, CELL + 0.5, CELL + 0.5); ctx.fillStyle = v === 2 ? '#a67b46' : '#c9941c'; if (v === 2) { ctx.fillRect(x, y + 8, CELL, 3); ctx.fillRect(x, y + 21, CELL, 3); } else for (const [a, b] of [[5, 4], [14, 12], [23, 6], [8, 19], [20, 21]]) ctx.fillRect(x + a, y + b, 3, 7); }
+    ball(ctx, YARD.x, YARD.y, YARD.r, load === FULL || (load && cut >= total * 0.97) ? '#ffe98a' : '#d9c49a'); text(ctx, 'TIP HERE', YARD.x, YARD.y, 15, '#5a3c14'); box(ctx, 8, 8, BARN.w - 10, BARN.h - 8, 4, '#b5342a'); box(ctx, 8, 8, BARN.w - 10, 36, 4, '#d1473a'); box(ctx, 52, 54, 46, 22, 0, '#5b1d17'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(52, 54, 46, 22);
+    for (const s of solid) { ball(ctx, s.x + 4, s.y + 6, s.r, '#00000026'); if (s.kind === 'pond') { ball(ctx, s.x, s.y, s.r, '#4aa8dc'); ball(ctx, s.x - s.r * 0.25, s.y - s.r * 0.25, s.r * 0.35, '#8fd0f0'); } else if (s.kind === 'rock') { ball(ctx, s.x, s.y, s.r, '#8b8f9a'); ball(ctx, s.x - s.r * 0.2, s.y - s.r * 0.25, s.r * 0.55, '#abb0bb'); } else { ball(ctx, s.x, s.y, s.r, '#2c8a4b'); ball(ctx, s.x - s.r * 0.25, s.y - s.r * 0.25, s.r * 0.55, '#3fa862'); } }
+    for (const s of sheep) { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a); ball(ctx, 0, 0, 15, '#fff', 11); ball(ctx, 14, 0, 6, '#30343f'); ctx.restore(); }
+    ctx.save(); ctx.translate(me.x, me.y); ctx.save(); ctx.rotate(me.a); ctx.translate(-18, 0); ctx.rotate(me.ta - me.a); box(ctx, -14, -2, 16, 4, 0, '#30343f'); for (const y of [-18, 13]) box(ctx, -38, y, 14, 5, 2, '#16171d'); box(ctx, -48, -14, 36, 28, 4, '#c0392b'); box(ctx, -44, -10, 28, 20, 2, '#7d2117'); if (load) box(ctx, -44, -10, 28 * load / FULL, 20, 2, '#f0c23c'); ctx.restore();
+    ctx.rotate(me.a); for (const [x, y, w, h] of [[-18, -18, 20, 8], [-18, 10, 20, 8], [8, -13, 11, 5], [8, 8, 11, 5]]) box(ctx, x, y, w, h, 3, '#16171d'); box(ctx, -14, -9, 34, 18, 4, '#1f7a3c'); box(ctx, -12, -8, 16, 16, 3, '#2f9e5a'); box(ctx, 4, -6, 3, 12, 1, '#bfe4f5'); box(ctx, 21, -26, 9, 52, 3, load === FULL ? '#8b8f9a' : '#e8433f'); ctx.fillStyle = '#ffd23f'; const spin = (game.state === 'playing' ? performance.now() / 14 * me.v / 190 : 0) % 9; for (let y = -26 + spin; y < 24; y += 9) ctx.fillRect(21, y, 9, 3); ctx.restore();
+    ctx.fillStyle = '#f7dc7a'; for (const b of bits) ctx.fillRect(b.x - 2, b.y - 2, 5, 5); if (game.state !== 'ready') { ctx.fillStyle = '#ff7a2620'; if (left < 15) ctx.fillRect(0, 0, W, H); } if (game.state === 'playing') Road.banner(ctx, note);
+  },
+});
+function hud() { game.ui.stat('field', field); game.ui.stat('load', load === FULL ? 'Full' : `${Math.round(load / FULL * 100)}%`); game.ui.stat('time', Math.max(0, Math.ceil(left))); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

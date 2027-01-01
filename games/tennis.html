@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#d94f2b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="First to eleven. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Table Tennis">
+<meta property="og:description" content="First to eleven. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/tennis.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Table Tennis</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #d94f2b; --ink: #fff; --field: #24304a; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script>
+// Seen from behind your bat. Distances are in centimetres: the table is 152 wide and 274 long, and you are at y = 0.
+const W = 600, H = Arcade.fieldHeight(W, 640, 880), HALF = 76, LONG = 274, EYE = 175, FOCAL = 590, TALL = 92, SKY = H * (H > 700 ? 0.3 : 0.2), G = 760, BAT = 17;
+const SKILL = { easy: { speed: 125, off: 17, pace: 235 }, medium: { speed: 190, off: 9, pace: 280 }, hard: { speed: 290, off: 4, pace: 325 } };
+let mode = Arcade.store.get('tennis.mode', 'easy'); if (!SKILL[mode]) mode = 'easy'; let ball, me, foe, pts, server, phase, wait, note, rally, trail, clock, guess; // phase: serve, play, point
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), view = (x, y, z) => { const s = FOCAL / (y + EYE); return [W / 2 + x * s, SKY + (TALL - z) * s, s]; };
+function strike(by, to, deep, pace) { // sends the ball so it lands at (to, deep), over the net
+  const dist = Math.abs(deep - ball.y); let t = dist / pace; for (let i = 0; i < 30; i++) { const up = (G * t * t / 2 - ball.z) / t, n = t * Math.abs(137 - ball.y) / dist; if (ball.z + up * n - G * n * n / 2 > 21) break; t *= 1.05; }
+  ball.vx = (to - ball.x) / t; ball.vy = (deep - ball.y) / t; ball.vz = (G * t * t / 2 - ball.z) / t; ball.by = by; ball.hops = 0; rally++; guess = (Math.random() - 0.5) * 2; Arcade.beep(by ? 520 : 640, 45, { type: 'square', vol: 0.045 });
+}
+function setServe() { phase = 'serve'; server = (pts[0] + pts[1] >= 20 ? pts[0] + pts[1] : Math.floor((pts[0] + pts[1]) / 2)) % 2; wait = server ? 1 : 0; rally = 0; trail = []; ball = { x: server ? foe.x : me.x, y: server ? LONG : 2, z: 24, vx: 0, vy: 0, vz: 0, by: server, hops: 0 }; if (!server) note = { text: matchMedia('(pointer: coarse)').matches ? 'Your serve: tap' : 'Your serve: click or press Space', left: 99 }; }
+function serve() { if (phase !== 'serve' || server) return; phase = 'play'; note = null; strike(0, clamp(me.vx * 0.25 + (Math.random() - 0.5) * 50, -58, 58), 215, 250); }
+function point(to, why) {
+  if (phase !== 'play') return; phase = 'point'; wait = 1.25; pts[to]++; hud(); note = { text: why, left: 1.2 }; Arcade.beep(to ? 260 : 520, 260, { to: to ? 160 : 880, type: 'triangle', vol: 0.08 });
+  if (Math.max(...pts) >= 11 && Math.abs(pts[0] - pts[1]) > 1) { if (!to) Arcade.best('tennis', (Arcade.best('tennis') || 0) + 1); game.over(to ? 'The computer wins' : 'You win!', `${Math.max(...pts)} to ${Math.min(...pts)}.`); }
+}
+const game = Arcade.canvasGame({
+  id: 'tennis-points', title: 'Table Tennis', width: W, height: H, stats: { score: 'You', foe: 'Computer' }, intro: 'Move your bat in front of the ball and it hits by itself. Meet the ball off-centre to aim left or right. First to 11 wins.',
+  hint: 'Move the mouse, or use ← →. Space serves. P to pause.', touchHint: 'Slide your finger to move the bat. Tap to serve.', keys: ['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space'],
+  reset() { me = { x: 0, to: 0, vx: 0, swing: 0, z: 20 }; foe = { x: 0, swing: 0, z: 20 }; pts = [0, 0]; clock = 0; guess = 0; note = null; setServe(); hud(); }, press(code) { if (code === 'Space') serve(); },
+  pointer(type, x) { me.to = clamp((x - W / 2) * EYE / FOCAL, -108, 108); if (type === 'pointerdown') serve(); },
+  update(dt) {
+    clock += dt; if (note) note.left -= dt; const h = c => game.held.has(c) ? 1 : 0, k = Math.max(h('ArrowRight'), h('KeyD')) - Math.max(h('ArrowLeft'), h('KeyA')); if (k) me.to = clamp(me.x + k * 24, -108, 108); const was = me.x; me.x += clamp(me.to - me.x, -620 * dt, 620 * dt) * (k ? 0.55 : 1); me.vx += ((me.x - was) / dt - me.vx) * Math.min(1, dt * 14); me.swing = Math.max(0, me.swing - dt * 4); foe.swing = Math.max(0, foe.swing - dt * 4); const S = SKILL[mode];
+    if (phase === 'serve') { if (!server) ball.x = me.x; else if ((wait -= dt) <= 0) { phase = 'play'; foe.swing = 1; strike(1, (Math.random() - 0.5) * 90, 52, 230); } return; }
+    if (phase === 'point') { if ((wait -= dt) <= 0) return setServe(); }
+    let want = 0; if (ball.vy > 0 && ball.by === 0) want = clamp(ball.x + ball.vx * (LONG - ball.y) / ball.vy, -100, 100) + guess * (S.off + rally * 0.25) * (1 + Math.min(1, Math.abs(ball.vx) / 130)); foe.x += clamp(want - foe.x, -S.speed * dt, S.speed * dt); for (const b of [me, foe]) b.z += (clamp(ball.z, 12, 44) - b.z) * Math.min(1, dt * 12);
+    const n = Math.ceil(dt / 0.004), t = dt / n; for (let i = 0; i < n; i++) {
+      const y = ball.y; ball.vz -= G * t; ball.x += ball.vx * t; ball.y += ball.vy * t; ball.z += ball.vz * t;
+      if (ball.z < 2 && ball.vz < 0 && ball.y > -6 && ball.y < LONG + 6 && Math.abs(ball.x) < HALF + 2 && ball.z > -12) { ball.z = 2; ball.vz *= -0.84; ball.hops++; Arcade.beep(900, 22, { vol: 0.03 }); const side = ball.y > 137 ? 1 : 0; if (ball.hops === 1 && side === ball.by) point(1 - ball.by, ball.by ? 'Into the net' : 'Not over the net'); else if (ball.hops === 2) point(ball.by, ball.by ? 'Too slow' : 'Great shot!'); }
+      if (phase !== 'play') continue;
+      if (ball.by === 1 && y > 1 && ball.y <= 1) { if (!ball.hops) point(0, 'Long! Your point'); else if (Math.abs(ball.x - me.x) < BAT) { const off = (ball.x - me.x) / BAT; me.swing = 1; ball.y = 1; strike(0, clamp(off * 72 + me.vx * 0.1, -86, 86), 185 + Math.random() * 62, clamp(265 + rally * 6 + Math.abs(me.vx) * 0.12, 250, 410)); } }
+      if (ball.by === 0 && y < LONG - 1 && ball.y >= LONG - 1) { if (!ball.hops) point(1, 'Just wide'); else if (Math.abs(ball.x - foe.x) < BAT) { foe.swing = 1; ball.y = LONG - 1; const away = Math.random() < (mode === 'hard' ? 0.75 : 0.45) ? -Math.sign(me.x || 1) : Math.random() * 2 - 1; strike(1, clamp(away * (mode === 'easy' ? 42 : 62) + (Math.random() - 0.5) * 20, -68, 68), 40 + Math.random() * 50, S.pace + Math.min(90, rally * 5)); } }
+      if (ball.y < -70 && ball.by) point(ball.hops ? 1 : 0, ball.hops ? 'Missed!' : 'Out! Your point'); if (ball.y > LONG + 70 && !ball.by) point(ball.hops ? 0 : 1, ball.hops ? 'Great shot!' : 'Out!'); if (ball.z < -60) point(ball.hops ? ball.by : 1 - ball.by, ball.hops ? (ball.by ? 'Missed!' : 'Great shot!') : ball.by ? 'Out! Your point' : 'Out!');
+    }
+    trail.push([ball.x, ball.y, ball.z]); if (trail.length > 8) trail.shift();
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#24304a'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#2f3e60'; ctx.fillRect(0, 0, W, SKY + 34); for (let i = 0; i < 26; i++) { const x = (i * 53 + 14) % W, y = SKY + 6 - (i % 3) * 22; ctx.fillStyle = ['#e07a5f', '#5fa8d3', '#f2cc5c', '#81b29a', '#b58fc4'][i % 5] + '90'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); ctx.fillRect(x - 12, y + 9, 24, 24); } ctx.fillStyle = '#8e2f1d'; ctx.beginPath(); ctx.moveTo(0, SKY + 34); ctx.lineTo(W, SKY + 34); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.fill();
+    const quad = (f, ...p) => { ctx.fillStyle = f; ctx.beginPath(); for (const q of p) ctx.lineTo(...view(...q).slice(0, 2)); ctx.fill(); }, line = (a, b, w) => { const [x1, y1, s] = view(...a), [x2, y2, s2] = view(...b), v = w / 2; ctx.fillStyle = '#fff'; ctx.beginPath(); if (a[1] === b[1]) { ctx.rect(x1, y1 - s * 0.4, x2 - x1, s * 0.8); } else { ctx.moveTo(x1 - v * s, y1); ctx.lineTo(x1 + v * s, y1); ctx.lineTo(x2 + v * s2, y2); ctx.lineTo(x2 - v * s2, y2); } ctx.fill(); };
+    quad('#5e1f13', [-HALF - 8, LONG, -76], [HALF + 8, LONG, -76], [HALF + 14, 4, -76], [-HALF - 14, 4, -76]); for (const [x, y] of [[-66, LONG - 20], [66, LONG - 20], [-66, 22], [66, 22]]) quad('#20242e', [x - 3, y, 0], [x + 3, y, 0], [x + 3, y, -74], [x - 3, y, -74]);
+    quad('#0d4f97', [-HALF, 0, 0], [HALF, 0, 0], [HALF, 0, -5], [-HALF, 0, -5]); quad('#1769c9', [-HALF, LONG, 0], [HALF, LONG, 0], [HALF, 0, 0], [-HALF, 0, 0]); line([-HALF + 1, 0, 0], [-HALF + 1, LONG, 0], 2.4); line([HALF - 1, 0, 0], [HALF - 1, LONG, 0], 2.4); line([0, 0, 0], [0, LONG, 0], 1); line([-HALF, 1, 0], [HALF, 1, 0]); line([-HALF, LONG - 1, 0], [HALF, LONG - 1, 0]);
+    const bat = (x, y, z, c, swing, far) => { const [sx, sy, s] = view(x, y, z); ctx.save(); ctx.translate(sx, sy - swing * 5 * s); ctx.rotate((far ? -1 : 1) * (0.25 - swing * 0.7)); ctx.scale(s, s); ctx.fillStyle = '#c98d4b'; ctx.fillRect(-1.8, 8, 3.6, 13); ctx.fillStyle = '#20242e'; ctx.beginPath(); ctx.ellipse(0, 0, 11, 12, 0, 0, 7); ctx.fill(); ctx.fillStyle = c; ctx.beginPath(); ctx.ellipse(0, -0.4, 10, 11, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#ffffff28'; ctx.beginPath(); ctx.ellipse(-3, -4, 4, 5, 0.5, 0, 7); ctx.fill(); ctx.restore(); };
+    const puck = () => { if (ball.y > -EYE + 30) { if (Math.abs(ball.x) < HALF && ball.y > 0 && ball.y < LONG) { const [x, y, s] = view(ball.x, ball.y, 0); ctx.fillStyle = '#00000045'; ctx.beginPath(); ctx.ellipse(x, y, 3.4 * s, 1.3 * s, 0, 0, 7); ctx.fill(); } trail.forEach((p, i) => { const [x, y, s] = view(...p); ctx.globalAlpha = i / 26; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 2.6 * s, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1; const [x, y, s] = view(ball.x, ball.y, ball.z); ctx.fillStyle = '#ffb14d'; ctx.beginPath(); ctx.arc(x, y, 3.2 * s, 0, 7); ctx.fill(); ctx.fillStyle = '#ffe3bd'; ctx.beginPath(); ctx.arc(x - s, y - s, 1.2 * s, 0, 7); ctx.fill(); } };
+    bat(foe.x, LONG + 6, foe.z, '#30343f', foe.swing, true); if (ball.y > 137) puck(); const [x1, y1, s] = view(-HALF - 8, 137, 15), [x2] = view(HALF + 8, 137, 15), y0 = view(0, 137, 0)[1]; ctx.fillStyle = '#ffffff30'; ctx.fillRect(x1, y1, x2 - x1, y0 - y1); ctx.strokeStyle = '#ffffff50'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = x1; x < x2; x += 8) { ctx.moveTo(x, y1); ctx.lineTo(x, y0); } for (let y = y1; y < y0; y += 7) { ctx.moveTo(x1, y); ctx.lineTo(x2, y); } ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(x1, y1 - 2, x2 - x1, 2.2 * s); ctx.fillStyle = '#20242e'; ctx.fillRect(x1 - 3, y1 - 4, 5, y0 - y1 + 8); ctx.fillRect(x2 - 2, y1 - 4, 5, y0 - y1 + 8); if (ball.y <= 137) puck(); bat(me.x, -4, me.z, '#e2432e', me.swing, false);
+    if (note && note.left > 0 && game.state === 'playing') { ctx.font = '700 25px Futura, "Century Gothic", sans-serif'; const w = ctx.measureText(note.text).width + 40, y = H - 70; ctx.fillStyle = '#15171ce0'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(W / 2 - w / 2, y - 24, w, 48, 24); else ctx.rect(W / 2 - w / 2, y - 24, w, 48); ctx.fill(); ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(note.text, W / 2, y + 1); }
+  },
+});
+function hud() { game.ui.stat('score', pts[0]); game.ui.stat('foe', pts[1]); }
+const picker = document.createElement('select'); picker.setAttribute('aria-label', 'Level'); picker.innerHTML = '<option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>'; picker.value = mode; game.ui.$('.tools').prepend(picker); picker.onchange = () => { mode = picker.value; Arcade.store.set('tennis.mode', mode); picker.blur(); game.start(); };
+</script>
+</body>
+</html>

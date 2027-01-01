@@ -1,0 +1,121 @@
+// Festival dress for the menus: which festival is near today, and the decorations for it.
+// Moving dates are month-day, one per year from 2027. Moon-based ones can differ by a day from place to place, so each festival runs for a few days.
+const Fest = (() => {
+  const FIRST = 2027, MOVES = {
+    pongal: '01-15 01-15 01-14 01-14 01-14 01-15 01-14 01-14 01-14 01-15',
+    lunar: '02-06 01-26 02-13 02-03 01-23 02-11 01-31 02-19 02-08 01-28',
+    holi: '03-22 03-11 03-01 03-20 03-09 03-27 03-16 03-05 03-24 03-12',
+    fitr: '03-09 02-26 02-14 02-04 01-24 01-14 01-03 12-12 12-01 11-19',
+    adha: '05-16 05-05 04-24 04-13 04-02 03-22 03-12 03-01 02-19 02-08',
+    ganesh: '09-04 08-23 09-11 09-01 09-20 09-08 08-28 09-16 09-05 08-25',
+    onam: '09-12 09-01 08-22 09-09 08-30 09-16 09-07 08-28 09-14 09-03',
+    dussehra: '10-09 09-27 10-16 10-06 10-25 10-14 10-03 10-22 10-11 09-29',
+    diwali: '10-29 10-17 11-05 10-26 11-14 11-02 10-22 11-10 10-30 10-19',
+  };
+  const moving = id => y => MOVES[id].split(' ')[y - FIRST], fixed = d => () => d;
+  const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30, e = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - d - c % 4) % 7, f = d + e - 7 * Math.floor((a + 11 * d + 22 * e) / 451) + 114; return `${String(Math.floor(f / 31)).padStart(2, '0')}-${String(f % 31 + 1).padStart(2, '0')}`; };
+  const NIGHT = { sky: '#1b2352', far: '#2f3a7a', near: '#262f66', grass: '#2f6a5a', sun: '#fdf3cf', cloud: '#38437f', dark: true }, INDIA = ['#ff9933', '#ffffff', '#1f9a3f'], MARIGOLD = ['#ff9d1c', '#ffd23f', '#ff7a26'];
+  // on: the main day. from, to: days before and after it. line: what hangs across the top. fall: what drifts down. put: what stands on the grass.
+  const ALL = [
+    { id: 'newyear', name: 'New Year', hi: d => `Happy New Year ${d.getFullYear() + (d.getMonth() > 5 ? 1 : 0)}!`, on: fixed('01-01'), from: 3, to: 3, mark: '🎆', colors: ['#ffd23f', '#ff6fa5', '#5cc8ff'], sky: NIGHT, line: 'lights', fall: 'confetti', put: ['cake', 'gift', 'balloons'], rockets: true },
+    { id: 'pongal', name: 'Pongal', hi: 'Happy Pongal!', on: moving('pongal'), from: 2, to: 2, mark: '🌾', colors: ['#ffb01f', '#e8433f', '#3fa35a'], sky: { sky: '#ffdb8f', far: '#e9b65a', near: '#8fb84f', grass: '#7cc04f', sun: '#ffb02e', cloud: '#fff3d6' }, line: 'garland', fall: 'petals', put: ['pot', 'cane', 'pot', 'kolam'] },
+    { id: 'republic', name: 'Republic Day (India)', hi: 'Happy Republic Day!', on: fixed('01-26'), from: 1, to: 0, mark: '🇮🇳', colors: INDIA, line: 'flags', fall: 'confetti', put: ['flag', 'balloons'] },
+    { id: 'lunar', name: 'Lunar New Year', hi: 'Happy Lunar New Year!', on: moving('lunar'), from: 2, to: 3, mark: '🏮', colors: ['#e8303a', '#ffd23f', '#ff7a26'], sky: { ...NIGHT, sky: '#4a1230', far: '#7a2343', near: '#5c1836', cloud: '#7a2343' }, line: 'lanterns', fall: 'petals', put: ['lantern', 'gift'], rockets: true },
+    { id: 'valentine', name: 'Valentine’s Day', hi: 'Happy Valentine’s Day!', on: fixed('02-14'), from: 2, to: 0, mark: '💕', colors: ['#ff5a7a', '#ffb3c7', '#e8303a'], line: 'flags', fall: 'hearts', put: ['hearts', 'gift'] },
+    { id: 'holi', name: 'Holi', hi: 'Happy Holi!', on: moving('holi'), from: 2, to: 1, mark: '🎨', colors: ['#ff3f8e', '#ffd23f', '#22b573', '#3aa0ff', '#a35bff'], line: 'flags', fall: 'powder', put: ['powder', 'powder', 'balloons'] },
+    { id: 'fitr', name: 'Eid al-Fitr', hi: 'Eid Mubarak!', on: moving('fitr'), from: 1, to: 2, mark: '🌙', colors: ['#ffd98a', '#1f9a83', '#ffffff'], sky: { ...NIGHT, sky: '#0d3f52', far: '#1b6672', near: '#135060', cloud: '#1f6272' }, line: 'moons', fall: 'stars', put: ['lamp', 'gift'] },
+    { id: 'easter', name: 'Easter', hi: 'Happy Easter!', on: easter, from: 3, to: 1, mark: '🐣', colors: ['#ff9ec4', '#8fd3f4', '#ffe14d', '#b9e4a0'], line: 'flags', fall: 'petals', put: ['eggs', 'eggs', 'rabbit'] },
+    { id: 'puthandu', name: 'Tamil New Year', hi: 'Happy Tamil New Year!', on: fixed('04-14'), from: 1, to: 1, mark: '🥭', colors: MARIGOLD, line: 'garland', fall: 'petals', put: ['kolam', 'pot', 'diya'] },
+    { id: 'adha', name: 'Eid al-Adha', hi: 'Eid Mubarak!', on: moving('adha'), from: 1, to: 2, mark: '🌙', colors: ['#ffd98a', '#1f9a83', '#ffffff'], sky: { ...NIGHT, sky: '#0d3f52', far: '#1b6672', near: '#135060', cloud: '#1f6272' }, line: 'moons', fall: 'stars', put: ['lamp', 'gift'] },
+    { id: 'independence', name: 'Independence Day (India)', hi: 'Happy Independence Day!', on: fixed('08-15'), from: 2, to: 0, mark: '🇮🇳', colors: INDIA, line: 'flags', fall: 'confetti', put: ['flag', 'kite', 'balloons'] },
+    { id: 'ganesh', name: 'Ganesh Chaturthi', hi: 'Happy Ganesh Chaturthi!', on: moving('ganesh'), from: 1, to: 2, mark: '🌺', colors: MARIGOLD, line: 'garland', fall: 'petals', put: ['drum', 'sweets', 'diya'] },
+    { id: 'onam', name: 'Onam', hi: 'Happy Onam!', on: moving('onam'), from: 3, to: 1, mark: '🌼', colors: ['#ffd23f', '#ff7a26', '#e8433f', '#ffffff'], line: 'garland', fall: 'petals', put: ['kolam', 'diya', 'kolam'] },
+    { id: 'dussehra', name: 'Navratri and Dussehra', hi: 'Happy Navratri!', hiOn: 'Happy Dussehra!', on: moving('dussehra'), from: 9, to: 0, mark: '🪔', colors: ['#ff3f8e', '#ffb01f', '#22b573', '#8b4fd6'], sky: { ...NIGHT, sky: '#2c1c5c', far: '#4b2f86', near: '#3a2470', cloud: '#4b2f86' }, line: 'garland', fall: 'petals', put: ['drum', 'diya', 'sweets'] },
+    { id: 'halloween', name: 'Halloween', hi: 'Happy Halloween!', on: fixed('10-31'), from: 6, to: 0, mark: '🎃', colors: ['#ff8a1f', '#8b4fd6', '#7bd13f'], sky: { sky: '#3a1d5c', far: '#5b2f80', near: '#2c1747', grass: '#4a6b3a', sun: '#ffb347', cloud: '#6b4a90', dark: true }, line: 'bats', fall: 'leaves', put: ['pumpkin', 'ghost', 'pumpkin'] },
+    { id: 'diwali', name: 'Diwali', hi: 'Happy Diwali!', on: moving('diwali'), from: 4, to: 1, mark: '🪔', colors: ['#ffb01f', '#ff3f8e', '#ffe14d'], sky: { ...NIGHT, sky: '#22144d', far: '#43297a', near: '#321d60', cloud: '#43297a' }, line: 'lights', fall: 'stars', put: ['diya', 'kolam', 'diya', 'sweets'], rockets: true },
+    { id: 'children', name: 'Children’s Day (India)', hi: 'Happy Children’s Day!', on: fixed('11-14'), from: 1, to: 0, mark: '🎈', colors: ['#ff6fa5', '#3aa0ff', '#ffd23f', '#22b573'], line: 'flags', fall: 'confetti', put: ['balloons', 'kite', 'gift'] },
+    { id: 'christmas', name: 'Christmas', hi: 'Merry Christmas!', on: fixed('12-25'), from: 13, to: 3, mark: '🎄', colors: ['#e8303a', '#1f9a4f', '#ffd23f'], sky: { ...NIGHT, far: '#46569c', near: '#6c7fc0', grass: '#eef6fb' }, line: 'lights', fall: 'snow', put: ['xmas', 'snowman', 'gift', 'xmas'], hat: true },
+  ];
+  // The festival closest to a date, if that date is inside its days.
+  function on(date = new Date()) {
+    const today = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()); let best = null, near = 99;
+    for (const f of ALL) for (const y of [date.getFullYear() - 1, date.getFullYear(), date.getFullYear() + 1]) { const day = f.on(y); if (!day) continue; const [m, d] = day.split('-').map(Number), off = Math.round((today - Date.UTC(y, m - 1, d)) / 864e5); if (off >= -f.from && off <= f.to && Math.abs(off) < near) { near = Math.abs(off); best = f; } }
+    return best && greet(best, date, near === 0);
+  }
+  const greet = (f, date, main) => ({ ...f, hi: main && f.hiOn || (typeof f.hi === 'function' ? f.hi(date) : f.hi) });
+  // What to show: the person's own choice from the menu, or whatever the date says.
+  function current() { const want = Arcade.store.get('home.theme', 'auto'); if (want === 'auto') return on(); const f = ALL.find(k => k.id === want); return f ? greet(f, new Date()) : null; }
+
+  // --- drawings. The origin is on the ground, and 8 units is the width of a title block.
+  const TAU = Math.PI * 2, rnd = (a, b) => a + Math.random() * (b - a), any = l => l[Math.floor(Math.random() * l.length)];
+  const ball = (c, x, y, r, f, ry = r) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, r, ry, 0, 0, TAU); c.fill(); }, box = (c, x, y, w, h, r, f) => { c.fillStyle = f; c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); c.fill(); }, poly = (c, f, ...p) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); c.fill(); };
+  const stroke = (c, color, width, path) => { c.strokeStyle = color; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.beginPath(); path(); c.stroke(); };
+  const flame = (c, x, y, s, t) => { const k = Math.sin(t * 9 + x * 3) * 0.12 * s; ball(c, x, y - s * 0.7, s * 1.5, '#ffd23f30'); c.fillStyle = '#ff8a1f'; c.beginPath(); c.moveTo(x - s * 0.45, y); c.quadraticCurveTo(x - s * 0.7, y - s * 0.7, x + k, y - s * 1.7); c.quadraticCurveTo(x + s * 0.7, y - s * 0.7, x + s * 0.45, y); c.fill(); ball(c, x, y - s * 0.4, s * 0.25, '#fff3b0', s * 0.45); };
+  const heart = (c, x, y, s, f) => { c.fillStyle = f; c.beginPath(); c.moveTo(x, y + s); c.bezierCurveTo(x - s * 1.7, y - s * 0.1, x - s * 0.9, y - s * 1.3, x, y - s * 0.4); c.bezierCurveTo(x + s * 0.9, y - s * 1.3, x + s * 1.7, y - s * 0.1, x, y + s); c.fill(); };
+  const star = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, k = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * k, y + Math.sin(a) * k); } c.fill(); };
+  const moon = (c, x, y, r, f) => { c.fillStyle = f; c.beginPath(); c.arc(x, y, r, 0.6, TAU - 0.6); c.arc(x + r * 0.45, y, r * 0.72, TAU - 0.85, 0.85, true); c.fill(); };
+  const PUT = {
+    xmas(c, t) { box(c, -0.6, -1.6, 1.2, 1.6, 0.1, '#6b4128'); for (const [y, w] of [[-1.2, 3.6], [-4, 2.9], [-6.6, 2.1]]) { poly(c, '#1c7a48', -w, y, w, y, 0, y - 4.4); } const L = ['#ff4d5e', '#ffd23f', '#5cc8ff']; [[-2.2, -1.9], [0, -2.2], [2.1, -1.9], [-1.4, -4.7], [1.2, -4.8], [0, -7.2], [-0.6, -3.5]].forEach(([x, y], i) => ball(c, x, y, 0.42, Math.sin(t * 3 + i * 2) > -0.3 ? L[i % 3] : '#2f5f45')); star(c, 0, -11.2, 1.2, '#ffd23f'); },
+    snowman(c) { ball(c, 0, -1.9, 2.1, '#fff'); ball(c, 0, -4.9, 1.5, '#fff'); for (const x of [-0.5, 0.5]) ball(c, x, -5.2, 0.2, '#22242c'); poly(c, '#ff8a1f', 0, -4.9, 1.5, -4.5, 0, -4.5); box(c, -1.4, -3.9, 2.8, 0.6, 0.3, '#e8303a'); box(c, 0.3, -3.8, 0.6, 1.6, 0.2, '#e8303a'); box(c, -1.5, -6.4, 3, 0.4, 0.1, '#22242c'); box(c, -0.9, -8, 1.8, 1.7, 0.1, '#22242c'); for (const y of [-2.7, -1.7]) ball(c, 0, y, 0.2, '#22242c'); },
+    gift(c, t, f) { box(c, -2, -3.2, 4, 3.2, 0.2, f.colors[0]); box(c, -2.3, -3.8, 4.6, 1, 0.2, f.colors[0]); box(c, -0.4, -3.8, 0.8, 3.8, 0, f.colors[1]); ball(c, -0.8, -4.3, 0.8, f.colors[1], 0.5); ball(c, 0.8, -4.3, 0.8, f.colors[1], 0.5); },
+    cake(c, t) { box(c, -2.8, -2.6, 5.6, 2.6, 0.4, '#ff8fb1'); box(c, -2.8, -2.8, 5.6, 0.9, 0.4, '#fff'); box(c, -1.9, -4.8, 3.8, 2.1, 0.4, '#8fd3f4'); box(c, -1.9, -5, 3.8, 0.8, 0.4, '#fff'); for (const x of [-1.1, 0, 1.1]) { box(c, x - 0.15, -6.3, 0.3, 1.4, 0, '#ffd23f'); flame(c, x, -6.4, 0.5, t + x); } },
+    balloons(c, t, f) { [[-1.3, -6.4], [1.3, -6.7], [0, -8.6]].forEach(([x, y], i) => { const k = Math.sin(t * 1.4 + i) * 0.3; stroke(c, '#8a8f9c', 0.12, () => { c.moveTo(0, 0); c.quadraticCurveTo(x * 0.3, y * 0.4, x + k, y + 1.4); }); ball(c, x + k, y, 1.25, f.colors[i % f.colors.length], 1.55); ball(c, x + k - 0.4, y - 0.5, 0.25, '#ffffffa0', 0.4); }); },
+    pot(c, t) { for (const x of [-1.8, 0, 1.8]) box(c, x - 0.8, -0.9, 1.6, 0.9, 0.15, '#a8472f'); flame(c, -0.7, -0.5, 0.7, t); flame(c, 0.7, -0.5, 0.7, t + 1); ball(c, 0, -2.8, 2.5, '#c9683a', 2); box(c, -1.6, -5.2, 3.2, 0.9, 0.35, '#dd7d4a'); box(c, -1.2, -4.6, 2.4, 1, 0, '#c9683a'); stroke(c, '#fff', 0.3, () => { for (let i = 0; i < 5; i++) c.lineTo(-1.8 + i * 0.9, i % 2 ? -3.3 : -2.6); }); for (const [x, r] of [[-1.1, 0.8], [0, 1.1], [1.1, 0.8], [1.8, 0.5]]) ball(c, x, -5.5 - Math.abs(Math.sin(t * 2.4 + x)) * 0.35, r, '#fffdf3'); ball(c, -1.9, -4.5, 0.4, '#fffdf3', 0.8); stroke(c, '#3f9b4f', 0.35, () => { c.moveTo(-2, -4.5); c.quadraticCurveTo(-3.2, -6, -2.8, -7.2); c.moveTo(2, -4.5); c.quadraticCurveTo(3.2, -6, 2.8, -7.2); }); },
+    cane(c, t) { for (const [x, k] of [[-0.9, -0.12], [0.1, 0.02], [1.1, 0.14]]) { const top = -10; stroke(c, '#7a3f5c', 0.65, () => { c.moveTo(x, 0); c.lineTo(x + k * 10, top); }); for (let y = -1.6; y > top; y -= 1.6) stroke(c, '#d9a5b8', 0.2, () => { c.moveTo(x - k * y - 0.3, y); c.lineTo(x - k * y + 0.3, y); }); for (const s of [-1, -0.4, 0.5, 1.1]) stroke(c, '#3fa35a', 0.4, () => { c.moveTo(x + k * 10, top); c.quadraticCurveTo(x + k * 10 + s * 1.6, top - 2.6, x + k * 10 + s * (3 + Math.sin(t * 1.3 + x) * 0.2), top - 0.6); }); } },
+    kolam(c, t, f) { [[3.3, 1], [2.6, 0], [1.8, 2], [1, 1]].forEach(([r, i], n) => { ball(c, 0, -0.3, r, n === 3 ? '#fff' : f.colors[i % f.colors.length], r * 0.34); for (let k = 0; k < 12; k++) { const a = k / 12 * TAU + n * 0.26; ball(c, Math.cos(a) * r * 0.86, -0.3 + Math.sin(a) * r * 0.29, r * 0.11, '#ffffffd0', r * 0.06); } }); PUT.diya(c, t, f, 0.5); },
+    diya(c, t, f, s = 1) { c.save(); c.scale(s, s); c.fillStyle = '#b5522c'; c.beginPath(); c.moveTo(-2.6, -1.9); c.quadraticCurveTo(-1.6, 0, 0, 0); c.quadraticCurveTo(1.6, 0, 2.9, -2.2); c.quadraticCurveTo(0, -1.3, -2.6, -1.9); c.fill(); ball(c, 0, -1.75, 2.2, '#f2c14d', 0.45); for (const x of [-1, 0, 1]) ball(c, x, -0.8, 0.18, '#ffd98a'); flame(c, 1.9, -2, 1.15, t); c.restore(); },
+    flag(c, t) { box(c, -0.15, -11, 0.3, 11, 0.1, '#c9cfdb'); box(c, -1.3, -0.7, 2.6, 0.7, 0.1, '#8b8f9a'); INDIA.forEach((col, i) => { c.fillStyle = col; c.beginPath(); for (let x = 0; x <= 6; x += 0.5) c.lineTo(0.15 + x, -10.8 + i * 1.3 + Math.sin(t * 4 - x) * 0.05 * x); for (let x = 6; x >= 0; x -= 0.5) c.lineTo(0.15 + x, -9.45 + i * 1.3 + Math.sin(t * 4 - x) * 0.05 * x); c.fill(); }); const y = -8.85 + Math.sin(t * 4 - 3) * 0.15; stroke(c, '#1a3a9c', 0.12, () => { c.arc(3.15, y, 0.5, 0, TAU); for (let i = 0; i < 8; i++) { c.moveTo(3.15, y); c.lineTo(3.15 + Math.cos(i * TAU / 8) * 0.5, y + Math.sin(i * TAU / 8) * 0.5); } }); },
+    kite(c, t, f) { const x = 0.8 + Math.sin(t * 0.9) * 0.7, y = -9 + Math.sin(t * 1.3) * 0.5; stroke(c, '#8a8f9c', 0.1, () => { c.moveTo(-1, 0); c.quadraticCurveTo(-1.6, -5, x, y); }); poly(c, f.colors[0], x, y - 2.2, x - 1.8, y, x, y); poly(c, f.colors[2], x, y - 2.2, x + 1.8, y, x, y); poly(c, f.colors[1], x - 1.8, y, x + 1.8, y, x, y + 2.4); stroke(c, f.colors[0], 0.25, () => { c.moveTo(x, y + 2.4); c.quadraticCurveTo(x + Math.sin(t * 3), y + 3.4, x + 0.4, y + 4.6); }); },
+    lantern(c, t) { box(c, -0.15, -9.6, 0.3, 9.6, 0.1, '#7a4a2a'); box(c, -0.15, -9.6, 3, 0.3, 0.1, '#7a4a2a'); c.save(); c.translate(2.4, -9.3); c.rotate(Math.sin(t * 1.5) * 0.1); ball(c, 0, 2.5, 2.6, '#ff7a2630'); ball(c, 0, 2.4, 1.8, '#e8303a', 1.5); for (const r of [0.7, 1.3]) stroke(c, '#ffb01f', 0.12, () => c.ellipse(0, 2.4, r, 1.5, 0, 0, TAU)); box(c, -0.8, 0.7, 1.6, 0.4, 0.1, '#ffd23f'); box(c, -0.8, 3.7, 1.6, 0.4, 0.1, '#ffd23f'); box(c, -0.1, 4.1, 0.2, 1.6, 0, '#ffd23f'); c.restore(); },
+    lamp(c, t) { box(c, -1.6, -0.7, 3.2, 0.7, 0.15, '#b98a2e'); ball(c, 0, -3.2, 3.2, '#ffd98a26'); poly(c, '#b98a2e', -1.5, -4.8, 1.5, -4.8, 0.5, -6.8, -0.5, -6.8); box(c, -1.5, -4.9, 3, 4.2, 0.2, '#1f7a6c'); for (const x of [-1.1, 0.15]) box(c, x, -4.4, 0.95, 3.2, 0.45, Math.sin(t * 5 + x) > -0.8 ? '#ffe7a8' : '#ffd98a'); moon(c, -0.1, -7.8, 0.9, '#ffd98a'); },
+    hearts(c, t, f) { [[0, -6.8, 1.8], [-1.7, -4.6, 1.1], [1.8, -4.3, 1.1]].forEach(([x, y, s], i) => { stroke(c, '#3f9b4f', 0.2, () => { c.moveTo(0, 0); c.quadraticCurveTo(x * 0.2, y * 0.5, x, y + s); }); heart(c, x, y, s * (1 + Math.sin(t * 4 + i) * 0.06), f.colors[i % 3]); }); },
+    powder(c, t, f) { [[-1.9, 1], [1.9, 2], [0, 0]].forEach(([x, i]) => { const col = f.colors[(i + 2 * (f.n || 0)) % f.colors.length]; ball(c, x, -0.5, 1.9, '#8a5a33', 0.55); poly(c, col, x - 1.6, -0.6, x + 1.6, -0.6, x + 0.25, -2.9, x - 0.25, -2.9); }); },
+    eggs(c, t, f) { ball(c, 0, -0.3, 3, '#3f9b4f', 0.6); [[-1.5, 0], [1.5, 1], [0, 2]].forEach(([x, i]) => { const y = i === 2 ? -2.1 : -1.7; c.save(); c.beginPath(); c.ellipse(x, y, 1.15, 1.6, 0, 0, TAU); c.clip(); box(c, x - 2, y - 2, 4, 4, 0, f.colors[i]); box(c, x - 2, y - 0.3, 4, 0.6, 0, '#fff'); for (const k of [-0.6, 0, 0.6]) ball(c, x + k, y + 0.85, 0.18, '#fff'); c.restore(); }); },
+    rabbit(c, t) { const k = Math.abs(Math.sin(t * 2.5)) * 0.5; c.save(); c.translate(0, -k); ball(c, 0, -1.6, 1.7, '#fff', 1.6); ball(c, 0, -4, 1.3, '#fff'); for (const s of [-1, 1]) { ball(c, s * 0.6, -6, 0.42, '#fff', 1.5); ball(c, s * 0.6, -6, 0.2, '#ffb3c7', 1); ball(c, s * 0.5, -4.2, 0.17, '#22242c'); ball(c, s * 1, -0.3, 0.7, '#fff', 0.4); } ball(c, 0, -3.7, 0.22, '#ff8fb1'); c.restore(); },
+    drum(c) { ball(c, 0, -2, 1.6, '#c0392b', 2); box(c, -2.2, -4, 4.4, 4, 0.9, '#d9503a'); for (const s of [-1, 1]) ball(c, s * 2.3, -2, 0.7, '#fff3d6', 2); stroke(c, '#ffd98a', 0.18, () => { for (let i = 0; i <= 6; i++) c.lineTo(-2.1 + i * 0.7, i % 2 ? -0.3 : -3.7); }); stroke(c, '#7a4a2a', 0.35, () => { c.moveTo(-3.4, -5.8); c.lineTo(-1, -4.3); c.moveTo(3.4, -5.8); c.lineTo(1, -4.3); }); },
+    sweets(c) { ball(c, 0, -0.5, 3, '#c9cfdb', 0.6); for (const [x, y] of [[-1.7, -1.3], [0, -1.3], [1.7, -1.3], [-0.85, -2.6], [0.85, -2.6], [0, -3.9]]) { ball(c, x, y, 0.85, '#ffb01f'); ball(c, x - 0.25, y - 0.3, 0.2, '#ffe7a8'); } },
+    pumpkin(c, t) { for (const x of [-1.3, 1.3, 0]) ball(c, x, -1.8, 1.7, x ? '#e87516' : '#ff8a1f', 1.8); box(c, -0.25, -4.3, 0.6, 1, 0.1, '#4a7a35'); const g = Math.sin(t * 7) > -0.7 ? '#ffe14d' : '#ffb01f'; poly(c, g, -1.4, -2, -0.4, -2, -0.9, -2.9); poly(c, g, 1.4, -2, 0.4, -2, 0.9, -2.9); poly(c, g, -1.5, -1.4, -0.8, -1.1, -0.3, -1.4, 0.3, -1.1, 0.8, -1.4, 1.5, -1.3, 0.8, -0.5, -0.8, -0.5); },
+    ghost(c, t) { const y = Math.sin(t * 1.6) * 0.5 - 1; c.save(); c.translate(0, y); c.globalAlpha = 0.92; c.fillStyle = '#f4f1ff'; c.beginPath(); c.moveTo(-1.8, 0); c.lineTo(-1.8, -4); c.arc(0, -4, 1.8, Math.PI, 0); c.lineTo(1.8, 0); for (let i = 0; i < 4; i++) c.quadraticCurveTo(1.35 - i * 0.9, i % 2 ? 0.7 : -0.9, 0.9 - i * 0.9, 0); c.fill(); for (const s of [-1, 1]) ball(c, s * 0.65, -4, 0.3, '#22242c', 0.45); ball(c, 0, -2.9, 0.35, '#22242c', 0.45); c.restore(); },
+  };
+  // Things strung across the top. T is about one title block.
+  function line(c, f, w, T, t) {
+    const span = Math.max(T * 1.9, 120), n = Math.ceil(w / span), drop = T * 0.3, y = x => { const k = (x / (w / n)) % 1; return T * 0.04 + drop * 4 * k * (1 - k); }, cord = f.line === 'garland' ? '#3f8f4a' : f.sky?.dark ? '#ffffff70' : '#4a506080';
+    stroke(c, cord, Math.max(1.5, T * 0.025), () => { for (let x = 0; x <= w + 6; x += 6) c.lineTo(x, y(x)); }); const gap = { garland: 0.2, lights: 0.3, flags: 0.42, lanterns: 0.95, moons: 0.75, bats: 0.8 }[f.line] * Math.max(T, 62);
+    for (let x = gap / 2, i = 0; x < w; x += gap, i++) { const Y = y(x), col = f.colors[i % f.colors.length], s = Math.max(T, 62) / 8; c.save(); c.translate(x, Y); c.scale(s, s); if (f.line !== 'garland') c.rotate(Math.sin(t * 1.7 + i) * 0.1);
+      if (f.line === 'garland') { ball(c, 0, 0.1, 0.72, col); ball(c, 0, 0.1, 0.36, '#ffffff45'); if (i % 4 === 2) { poly(c, '#3f9b4f', -0.45, 0.6, 0.45, 0.6, 0, 2.5); } }
+      else if (f.line === 'lights') { const on = Math.sin(t * 2.6 + i * 1.9) > -0.35; if (on) ball(c, 0, 0.9, 1.25, col + '38'); ball(c, 0, 0.9, 0.52, on ? col : '#6b7282', 0.72); box(c, -0.25, 0, 0.5, 0.35, 0.1, '#3a4150'); }
+      else if (f.line === 'flags') poly(c, col, -1.25, 0, 1.25, 0, 0, 2.3);
+      else if (f.line === 'lanterns') { ball(c, 0, 1.6, 1.9, '#ff7a2628'); ball(c, 0, 1.6, 1.25, '#e8303a', 1.05); box(c, -0.5, 0.4, 1, 0.3, 0.1, '#ffd23f'); box(c, -0.5, 2.5, 1, 0.3, 0.1, '#ffd23f'); box(c, -0.08, 2.8, 0.16, 1, 0, '#ffd23f'); }
+      else if (f.line === 'moons') { box(c, -0.05, 0, 0.1, 1.1 + i % 2, 0, '#ffd98a'); if (i % 2) star(c, 0, 2.9, 0.85, '#ffd98a'); else moon(c, -0.1, 1.9, 0.9, '#ffd98a'); }
+      else { const k = Math.sin(t * 6 + i) * 0.5; c.fillStyle = '#150a24'; c.beginPath(); c.moveTo(0, 1.2); c.quadraticCurveTo(-1, 0.2 + k, -2, 0.9 + k); c.quadraticCurveTo(-1.5, 1.4, -1.4, 2); c.quadraticCurveTo(-0.7, 1.5, 0, 2.3); c.quadraticCurveTo(0.7, 1.5, 1.4, 2); c.quadraticCurveTo(1.5, 1.4, 2, 0.9 + k); c.quadraticCurveTo(1, 0.2 + k, 0, 1.2); c.fill(); ball(c, 0, 1.4, 0.42, '#150a24'); }
+      c.restore(); }
+  }
+  // One festival on one canvas: the moving bits. Call step() and then back() and front() around the rest of the picture.
+  function show(f) {
+    let bits = [], rockets = [], sparks = [], wait = 0.6, age = 0;
+    const bit = (w, h, anywhere) => ({ x: rnd(0, w), y: anywhere ? rnd(0, h) : -12, v: rnd(0.7, 1.3), s: rnd(0, 6), r: rnd(0.7, 1.3), c: any(f.fall === 'snow' ? ['#ffffff', '#e3f1fb'] : f.fall === 'leaves' ? ['#ff8a1f', '#c9501a', '#e0a92e'] : f.colors) });
+    const SPEED = { snow: 34, petals: 30, confetti: 52, hearts: 26, powder: 17, stars: 14, leaves: 38 }[f.fall];
+    return {
+      step(dt, w, h) {
+        age += dt; const want = Math.round(w * (f.fall === 'snow' ? 0.085 : f.fall === 'confetti' ? 0.045 : 0.026)); if (!bits.length) bits = Array.from({ length: want }, () => bit(w, h, true)); bits.length = Math.min(bits.length, want); while (bits.length < want) bits.push(bit(w, h));
+        bits = bits.map(b => { b.y += SPEED * b.v * dt; b.x += Math.sin(age * 1.3 + b.s) * 16 * dt; return b.y > h + 14 ? bit(w, h) : b; }); if (!f.rockets) return;
+        if ((wait -= dt) < 0) { wait = rnd(0.7, 1.9); rockets.push({ x: rnd(0.06, 0.94) * w, y: h * 0.8, to: rnd(0.14, 0.4) * h, c: any(['#ffd23f', '#ff6fa5', '#5cc8ff', '#7bf0a8', '#ffffff']) }); }
+        for (const r of rockets) { r.y -= h * 0.75 * dt; if (r.y < r.to) { r.gone = true; const big = rnd(0.16, 0.3) * h; for (let i = 0; i < 30; i++) { const a = i / 30 * TAU, k = i % 2 ? 1 : 0.6; sparks.push({ x: r.x, y: r.y, vx: Math.cos(a) * big * k * 1.6, vy: Math.sin(a) * big * k * 1.6, c: r.c, left: rnd(0.8, 1.2) }); } } } rockets = rockets.filter(r => !r.gone);
+        for (const s of sparks) { s.vx *= Math.exp(-dt * 1.8); s.vy = s.vy * Math.exp(-dt * 1.8) + h * 0.12 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.left -= dt; } sparks = sparks.filter(s => s.left > 0);
+      },
+      back(c, w, h, T, t) { for (const r of rockets) { ball(c, r.x, r.y, 2.2, r.c); ball(c, r.x, r.y + 7, 1.3, r.c + '90'); } for (const s of sparks) { c.globalAlpha = Math.min(1, s.left * 1.6); ball(c, s.x, s.y, 2.1, s.c); } c.globalAlpha = 1; line(c, f, w, T, t); },
+      front(c, w, h, T, t) {
+        for (const b of bits) { const r = b.r * Math.max(3.2, Math.min(5, T * 0.05)); c.save(); c.translate(b.x, b.y);
+          if (f.fall === 'snow') ball(c, 0, 0, r * 0.75, b.c); else if (f.fall === 'hearts') heart(c, 0, 0, r, b.c); else if (f.fall === 'stars') { c.globalAlpha = 0.45 + 0.45 * Math.sin(t * 3 + b.s); star(c, 0, 0, r * 0.9, b.c); } else if (f.fall === 'powder') { c.globalAlpha = 0.32; ball(c, 0, 0, r * 4.2, b.c, r * 3); }
+          else { c.rotate(t * b.v * 1.6 + b.s); if (f.fall === 'confetti') { c.scale(1, Math.cos(t * 4 * b.v + b.s)); c.fillStyle = b.c; c.fillRect(-r, -r * 0.6, r * 2, r * 1.2); } else { ball(c, 0, 0, r * 1.25, b.c, r * 0.65); if (f.fall === 'leaves') stroke(c, '#00000040', 0.8, () => { c.moveTo(-r, 0); c.lineTo(r, 0); }); } } c.restore(); }
+      },
+      put(c, n, t) { const kind = f.put[n % f.put.length]; PUT[kind](c, t, { ...f, n }); },
+    };
+  }
+  // The small picker under the title. change(festival) runs when the person picks something else.
+  function picker(select, change) {
+    const today = on(); select.innerHTML = `<option value="auto">By date${today ? `: ${today.name}` : ''}</option><option value="none">No theme</option>${ALL.map(f => `<option value="${f.id}">${f.mark} ${f.name}</option>`).join('')}`; select.value = Arcade.store.get('home.theme', 'auto'); if (!select.value) select.value = 'auto';
+    select.onchange = () => { Arcade.store.set('home.theme', select.value); change(current()); };
+  }
+  return { ALL, on, current, show, picker, santa(c) { poly(c, '#e8303a', -11, 0, 11, 0, 3, -20); box(c, -14, -3, 28, 7, 3.5, '#fff'); ball(c, 3, -20, 5, '#fff'); } };
+})();

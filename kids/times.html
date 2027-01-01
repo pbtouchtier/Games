@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#6a3fc9">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Pick a table. The dots show the sum: so many rows, so many in each. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Times Tables">
+<meta property="og:description" content="Pick a table. The dots show the sum: so many rows, so many in each. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/times.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Times Tables</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
+<style>
+:root { --bg: #6a3fc9; --ink: #fff; --field: #fff; --field-ink: #2a1560; --pop: #ffd23f; }
+.sum { font-size: min(17cqh, 17cqw, 120px); font-weight: 700; line-height: 1.1; white-space: nowrap; } .dots { width: min(74cqw, 640px); height: min(30cqh, 100cqh - 165px); min-height: 34px; } .dots circle { animation: dot .3s backwards; } @keyframes dot { from { transform: scale(0); } } .dots circle { transform-box: fill-box; transform-origin: center; }
+@media (prefers-reduced-motion: reduce) { .dots circle { animation: none; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
+<script>
+const COLORS = ['#ffd23f', '#ff7bac', '#5fe0c0', '#ff9d1c', '#8fd3f4']; let last = '', step = 0;
+const dots = (a, b) => `<svg class="dots" viewBox="0 0 ${b * 10} ${a * 10}" role="img" aria-label="${a} rows of ${b}">${Array.from({ length: a * b }, (_, i) => `<circle cx="${i % b * 10 + 5}" cy="${Math.floor(i / b) * 10 + 5}" r="4" fill="${COLORS[Math.floor(i / b) % 5]}" style="animation-delay:${Math.floor(i / b) * 0.07}s"/>`).join('')}</svg>`;
+const ui = Kids.quiz({
+  title: 'Times Tables', intro: 'Pick a table. The dots show the sum: so many rows, so many in each.', tools: `<select aria-label="Table"><option value="0">Mixed</option>${[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(n => `<option value="${n}"${n === 2 ? ' selected' : ''}>${n} times</option>`).join('')}</select>`,
+  round() {
+    const pick = +document.querySelector('select').value; let a, b; if (pick) { a = step % 12 + 1; b = pick; step++; } else do { a = 1 + Math.floor(Math.random() * 12); b = 2 + Math.floor(Math.random() * 11); } while (`${a}x${b}` === last); last = `${a}x${b}`;
+    const n = a * b, wrong = Kids.mix([...new Set([n + b, n - b, n + a, n - a, n + 1, n - 1, n + 10])].filter(v => v > 0 && v !== n)).slice(0, 2);
+    return { ask: `${dots(a, b)}<div class="sum">${a} × ${b} = ?</div>`, words: 'How many dots?', say: `${a} times ${b}`, answer: n, praise: `${a} times ${b} is ${n}!`, choices: [n, ...wrong].sort((x, y) => x - y).map(v => ({ html: v, value: v, label: String(v), say: `Not ${v}. Count ${a} rows of ${b}` })) };
+  },
+});
+ui.$('select').onchange = () => { step = 0; ui.newButton.click(); };
+</script>
+</body>
+</html>

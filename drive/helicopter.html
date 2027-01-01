@@ -10,15 +10,25 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Save people from the flood. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Helicopter Rescue">
+<meta property="og:description" content="Save people from the flood. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/helicopter.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Helicopter Rescue</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #f2b233; --ink: #2b1a00; --field: #12304a; --field-ink: #fff; --pop: #e8433f; --pop-ink: #fff; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/road.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
 <script>
 // Side view of a flooded town. Land on a roof to pick people up, then take them to the hospital.
 const { W, H, any, clamp } = Road, SEA = H - 54, SEATS = 4, BASE = { x: 40, w: 230, top: SEA - 70 }, SPREAD = 330;

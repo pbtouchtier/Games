@@ -10,8 +10,18 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Read the numbers, flag the mines. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Minesweeper">
+<meta property="og:description" content="Read the numbers, flag the mines. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/mines.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Minesweeper</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #0b7476; --ink: #fff; --field: #064a4c; --field-ink: #fff; --pop: #ffd23f; --cell: 26px; }
 @media (pointer: coarse) { :root { --cell: 34px; } }
@@ -41,7 +51,7 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
 <script>
 const LEVELS = { easy: [9, 9, 10], medium: [16, 16, 40], hard: [30, 16, 99] }; // columns, rows, mines
 const FLAG = '<svg viewBox="0 0 20 20"><path d="M6 18V3l10 4.5L6 12" fill="#c4261d" stroke="#083f40" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';

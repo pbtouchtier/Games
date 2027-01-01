@@ -10,14 +10,24 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Match three and pop them. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Bubbles">
+<meta property="og:description" content="Match three and pop them. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/bubbles.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Bubbles</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #c9b8f5; --ink: #22124a; --field: #2a1a57; --field-ink: #fff; --pop: #ffd23f; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
 <script>
 const R = 20, COLS = 12, W = COLS * R * 2, ROW = R * Math.sqrt(3), H = Arcade.fieldHeight(W, 700, 880), AIM = { x: W / 2, y: H - 46 };
 const LAST = Math.floor((H - 146) / ROW); // a bubble below this row ends the game

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7ccb63">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Who makes that sound? Tap the animal. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Animal Sounds">
+<meta property="og:description" content="Who makes that sound? Tap the animal. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/sounds.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Animal Sounds</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
+<style>
+:root { --bg: #7ccb63; --ink: #17330c; --field: #fff; --field-ink: #17330c; --pop: #e8433f; --pop-ink: #fff; }
+.choices button { font-size: min(15cqw, 17cqh, 104px); min-width: min(26cqw, 28cqh, 180px); height: min(26cqw, 28cqh, 180px); }
+.farm { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; height: 100%; } .farm button { border: 0; border-radius: 26px; background: #fff; font-size: min(12cqw, 15cqh, 92px); line-height: 1; display: grid; place-items: center; touch-action: manipulation; }
+.farm button.on { animation: jump .5s; background: #ffe14d; } @media (orientation: portrait) { .farm { grid-template-columns: repeat(3, 1fr); } .farm button { font-size: min(17cqw, 13cqh); } }
+@media (prefers-reduced-motion: reduce) { .farm button { animation: none !important; } }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
+<script>
+const ANIMALS = [['🐄', 'cow', 'Moo'], ['🐑', 'sheep', 'Baa, baa'], ['🐖', 'pig', 'Oink, oink'], ['🐔', 'hen', 'Cluck, cluck'], ['🐕', 'dog', 'Woof, woof'], ['🐈', 'cat', 'Meow'], ['🦆', 'duck', 'Quack, quack'], ['🐎', 'horse', 'Neigh'], ['🦁', 'lion', 'Roar'], ['🐸', 'frog', 'Ribbit, ribbit'], ['🦉', 'owl', 'Hoo, hoo'], ['🐝', 'bee', 'Buzz'], ['🐍', 'snake', 'Hiss'], ['🐓', 'rooster', 'Cock a doodle doo'], ['🐭', 'mouse', 'Squeak, squeak']];
+// A little tune shape for each voice, so there is something to hear even where the device cannot speak.
+const TONES = { cow: [[190, 130, 700, 'sawtooth']], sheep: [[420, 380, 180, 'sawtooth'], [420, 360, 380, 'sawtooth']], pig: [[210, 330, 130, 'square'], [200, 320, 150, 'square']], hen: [[600, 480, 80, 'square'], [620, 500, 80, 'square'], [760, 480, 200, 'square']], dog: [[320, 160, 130, 'sawtooth'], [320, 150, 150, 'sawtooth']], cat: [[520, 820, 260, 'triangle'], [820, 420, 340, 'triangle']], duck: [[330, 260, 130, 'sawtooth'], [330, 250, 150, 'sawtooth']], horse: [[900, 420, 700, 'triangle']], lion: [[130, 70, 800, 'sawtooth']], frog: [[170, 260, 110, 'square'], [170, 280, 130, 'square']], owl: [[380, 340, 260, 'sine'], [380, 320, 420, 'sine']], bee: [[180, 220, 700, 'sawtooth']], snake: [[2600, 2300, 600, 'sawtooth']], rooster: [[520, 700, 160, 'sawtooth'], [700, 760, 160, 'sawtooth'], [880, 520, 460, 'sawtooth']], mouse: [[1700, 2100, 90, 'sine'], [1700, 2200, 100, 'sine']] };
+function sound(a, words) { let t = 0; for (const [from, to, ms, type] of TONES[a[1]]) { setTimeout(() => Arcade.beep(from, ms, { to, type, vol: type === 'triangle' || type === 'sine' ? 0.09 : 0.035 }), t); t += ms + 40; } const id = ++spoken; setTimeout(() => { if (id === spoken) Kids.say(words); }, t + 60); }
+let spoken = 0, last;
+const ui = Kids.quiz({
+  title: 'Animal Sounds', intro: 'Who makes that sound? Tap the animal.', tools: '<select aria-label="Game"><option value="quiz">Who is it?</option><option value="farm">Listen</option></select>',
+  round() {
+    let a; do a = Kids.any(ANIMALS); while (a === last); last = a; const three = Kids.mix(ANIMALS.filter(b => b !== a && !(a[1] === 'hen' && b[1] === 'rooster') && !(a[1] === 'rooster' && b[1] === 'hen'))).slice(0, 3); setTimeout(() => sound(a, `${a[2]}! Who says ${a[2].split(',')[0]}?`), 30);
+    return { words: `Who says “${a[2].split(',')[0]}”?`, say: ' ', answer: a[1], praise: `${a[2]}! It is the ${a[1]}`, choices: Kids.mix([a, ...three]).map(b => ({ html: b[0], value: b[1], label: b[1], say: `The ${b[1]} says ${b[2]}` })) };
+  },
+});
+ui.board.addEventListener('click', e => { if (e.target.closest('.words button') && last) sound(last, `Who says ${last[2].split(',')[0]}?`); });
+const quizBox = ui.board.firstElementChild, farm = document.createElement('div'), pick = ui.$('select'); farm.className = 'farm'; farm.hidden = true; ui.board.prepend(farm);
+for (const a of ANIMALS.slice(0, 12)) { const b = document.createElement('button'); b.type = 'button'; b.textContent = a[0]; b.setAttribute('aria-label', a[1]); b.onclick = () => { b.classList.remove('on'); void b.offsetWidth; b.classList.add('on'); sound(a, `${a[1]}. ${a[2]}`); }; farm.append(b); }
+pick.onchange = () => { const listen = pick.value === 'farm'; farm.hidden = !listen; quizBox.style.display = listen ? 'none' : 'contents'; spoken++; if (!listen) ui.newButton.click(); else ui.hide(); };
+</script>
+</body>
+</html>

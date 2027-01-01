@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f7fb">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Hurry, but don’t bump. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Ambulance">
+<meta property="og:description" content="Hurry, but don’t bump. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/ambulance.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Ambulance</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #f4f7fb; --ink: #14264d; --field: #3b4152; --field-ink: #fff; --pop: #e8303a; --pop-ink: #fff; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
+<script>
+// A small town seen from above. Fetch each patient and get them to the hospital in good time.
+const { W, H, any, clamp, box, ball, text } = Road, P = 360, R = 120, N = 5, SIZE = N * P + R, HOSPITAL = { x: 2 * P + R + 120, y: 3 * P + 30, c: 2, r: 2 }, COLORS = ['#2f80ed', '#ffb01f', '#22b573', '#a35bff', '#ff7fbf', '#30343f'], ROOFS = ['#d98c6a', '#c9b37a', '#8fa8c9', '#b58fc4', '#8fc4a0', '#d9a3a3'];
+let me, cars, patient, riding, health, lives, saved, score, note, camera, aim, clock, hurt, blocks;
+const pick = () => { const k = Math.floor(Math.random() * N), j = Math.floor(Math.random() * (N + 1)); return Math.random() < 0.5 ? { x: k * P + R + 60 + Math.random() * 120, y: j * P + (Math.random() < 0.5 ? 24 : R - 24) } : { x: j * P + (Math.random() < 0.5 ? 24 : R - 24), y: k * P + R + 60 + Math.random() * 120 }; };
+function next() { const from = Math.min(900 + saved * 60, 1500), near = 420; let p, tries = 0; do p = pick(); while (tries++ < 99 && (Math.hypot(p.x - me.x, p.y - me.y) > from || Math.hypot(p.x - me.x, p.y - me.y) < near || Math.hypot(p.x - HOSPITAL.x, p.y - HOSPITAL.y) < near)); patient = p; riding = false; health = 100; }
+function traffic(n) { while (cars.length < n) { const across = Math.random() < 0.5, line = Math.floor(Math.random() * (N + 1)) * P, way = any([-1, 1]), at = Math.random() * SIZE, side = line + R / 2 + (across ? way : -way) * 28; const o = { across, way, v: 90 + Math.random() * 70, c: any(COLORS), x: across ? at : side, y: across ? side : at, now: 0 }; if (Math.hypot(o.x - me.x, o.y - me.y) > 260) cars.push(o); } }
+const game = Arcade.canvasGame({
+  id: 'ambulance', title: 'Ambulance', width: W, height: H, home: '../index.html#drive', stats: { lives: 'Chances', health: 'Patient', saved: 'Saved', score: 'Score' }, intro: 'Follow the arrow to each patient, then hurry to the hospital. Bumps make the patient worse.',
+  hint: 'Arrow keys to drive, or hold the mouse where you want to go. P to pause.', touchHint: 'Hold your finger where you want to go, or use the arrows.', keys: Road.KEYS, pad: [['←', 'ArrowLeft', 'Left'], ['→', 'ArrowRight', 'Right'], ['↑', 'ArrowUp', 'Up'], ['↓', 'ArrowDown', 'Down']],
+  reset() { me = { x: HOSPITAL.x, y: HOSPITAL.y + 30, a: 0, v: 0 }; cars = []; lives = 3; saved = 0; score = 0; clock = 0; hurt = 0; aim = null; blocks = Array.from({ length: N * N }, (_, i) => i === HOSPITAL.r * N + HOSPITAL.c ? { kind: 'hospital' } : Math.random() < 0.2 ? { kind: 'park' } : { kind: 'homes', c: [0, 1, 2, 3].map(() => any(ROOFS)) }); next(); traffic(16); camera = { x: me.x - W / 2, y: me.y - H / 2 }; note = { text: 'Follow the arrow to the patient', left: 2.6 }; hud(); },
+  pointer(type, x, y) { aim = type === 'pointerup' || type === 'pointercancel' ? null : type === 'pointerdown' || aim ? { x, y } : null; },
+  update(dt) {
+    clock += dt; note.left -= dt; if (hurt > 0) hurt -= dt; const c = Road.input(game.held); let dx = (c.right ? 1 : 0) - (c.left ? 1 : 0), dy = (c.brake ? 1 : 0) - (c.gas ? 1 : 0); if (!dx && !dy && aim) { dx = aim.x + camera.x - me.x; dy = aim.y + camera.y - me.y; if (Math.hypot(dx, dy) < 30) dx = dy = 0; }
+    if (dx || dy) { let turn = Math.atan2(dy, dx) - me.a; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); me.a += clamp(turn, -5.2 * dt, 5.2 * dt); me.v += ((Math.abs(turn) > 1 ? 130 : 350) - me.v) * Math.min(1, dt * 3.2); } else me.v *= Math.exp(-3.5 * dt);
+    if (Math.floor(clock * 1.8) !== Math.floor((clock - dt) * 1.8)) Arcade.beep(Math.floor(clock * 1.8) % 2 ? 760 : 560, 420, { type: 'triangle', vol: 0.02 });
+    me.x = clamp(me.x + Math.cos(me.a) * me.v * dt, 20, SIZE - 20); me.y = clamp(me.y + Math.sin(me.a) * me.v * dt, 20, SIZE - 20);
+    const col = Math.floor(me.x / P), row = Math.floor(me.y / P); for (const i of [col - 1, col]) for (const j of [row - 1, row]) if (i >= 0 && j >= 0 && i < N && j < N) { const l = i * P + R + 8, t = j * P + R + 8, qx = clamp(me.x, l, l + 224), qy = clamp(me.y, t, t + 224), d = Math.hypot(me.x - qx, me.y - qy); if (d < 17) { if (d) { me.x = qx + (me.x - qx) / d * 17; me.y = qy + (me.y - qy) / d * 17; } else { const o = [[me.x - l, -1, 0], [l + 224 - me.x, 1, 0], [me.y - t, 0, -1], [t + 224 - me.y, 0, 1]].sort((a, b) => a[0] - b[0])[0]; me.x += o[1] * (o[0] + 17); me.y += o[2] * (o[0] + 17); } const nx = me.x - qx, ny = me.y - qy, into = -(Math.cos(me.a) * nx + Math.sin(me.a) * ny) / (Math.hypot(nx, ny) || 1); if (into > 0.75 && me.v > 200) bang(5, 'Careful!'); me.v *= 1 - Math.min(1, Math.max(0, into) * 7 * dt); } }
+    traffic(16 + Math.min(18, saved * 2));
+    for (const o of cars) { const ax = o.across ? o.way : 0, ay = o.across ? 0 : o.way, ahead = (p, long) => { const fx = p.x - o.x, fy = p.y - o.y, f = fx * ax + fy * ay; return f > 0 && f < long && Math.abs(fx * ay + fy * ax) < 28; }; const stop = ahead(me, 105) || cars.some(q => q !== o && q.across === o.across && q.way === o.way && ahead(q, 62)); o.now += ((stop ? 0 : o.v) - o.now) * Math.min(1, dt * 5); o.x += ax * o.now * dt; o.y += ay * o.now * dt; if (o.x < -40) o.x = SIZE + 40; if (o.x > SIZE + 40) o.x = -40; if (o.y < -40) o.y = SIZE + 40; if (o.y > SIZE + 40) o.y = -40;
+      const d = Math.hypot(me.x - o.x, me.y - o.y); if (d < 33) { const k = d || 1; me.x = o.x + (me.x - o.x) / k * 34; me.y = o.y + (me.y - o.y) / k * 34; if (hurt <= 0) { if (me.v > 120) bang(8, 'Bump!'); me.v *= 0.35; } } }
+    health -= dt * (riding ? 3.1 : 2.2) * (1 + Math.min(1.6, saved * 0.06)); const goal = riding ? HOSPITAL : patient;
+    if (Math.hypot(me.x - goal.x, me.y - goal.y) < 46) { if (riding) { const v = 100 + Math.round(health) * 2; saved++; score += v; note = { text: `Safe in hospital! +${v}`, left: 1.8 }; Arcade.beep(520, 400, { to: 1040, type: 'triangle', vol: 0.09 }); next(); } else { riding = true; health = Math.min(100, health + 25); note = { text: 'Got them! Now to the hospital', left: 2 }; Arcade.beep(440, 200, { to: 660, type: 'triangle', vol: 0.08 }); } me.v *= 0.3; }
+    if (health <= 0) { lives--; note = { text: 'Too slow! Another ambulance took them', left: 2 }; Arcade.beep(220, 400, { to: 90, vol: 0.05 }); if (!lives) { const top = Arcade.best('ambulance', score); hud(); game.over('Shift over', `You helped ${saved} ${saved === 1 ? 'patient' : 'patients'} and scored ${score}${score && score === top ? ', your best yet' : ''}.`); return; } next(); }
+    const e = Math.min(1, dt * 5); camera.x += (clamp(me.x + Math.cos(me.a) * me.v * 0.3 - W / 2, Math.min(-20, SIZE - W), Math.max(SIZE - W + 20, 0)) - camera.x) * e; camera.y += (clamp(me.y + Math.sin(me.a) * me.v * 0.3 - H / 2, -20, SIZE - H + 20) - camera.y) * e; hud();
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#7fb069'; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.translate(-camera.x, -camera.y); ctx.fillStyle = '#5d6270'; ctx.fillRect(0, 0, SIZE, SIZE); ctx.strokeStyle = '#ffffffb0'; ctx.lineWidth = 4; ctx.setLineDash([22, 20]); ctx.beginPath(); for (let k = 0; k <= N; k++) for (let j = 0; j < N; j++) { const l = k * P + R / 2, a = j * P + R + 6; ctx.moveTo(l, a); ctx.lineTo(l, a + 228); ctx.moveTo(a, l); ctx.lineTo(a + 228, l); } ctx.stroke(); ctx.setLineDash([]);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = i * P + R, y = j * P + R, b = blocks[j * N + i]; if (x - camera.x > W || y - camera.y > H || x + 240 < camera.x || y + 240 < camera.y) continue; box(ctx, x, y, 240, 240, 16, '#c9ced8'); if (b.kind === 'park') { box(ctx, x + 12, y + 12, 216, 216, 12, '#74c365'); ball(ctx, x + 150, y + 150, 44, '#4aa8dc', 32); for (const [a, c] of [[54, 54], [120, 60], [186, 64], [58, 126], [60, 190]]) { ball(ctx, x + a, y + c, 25, '#2c8a4b'); ball(ctx, x + a - 6, y + c - 6, 13, '#3fa862'); } }
+      else if (b.kind === 'hospital') { box(ctx, x + 14, y + 14, 212, 212, 8, '#fff'); box(ctx, x + 28, y + 28, 184, 184, 6, '#e6edf5'); ball(ctx, x + 120, y + 110, 58, '#e8303a'); box(ctx, x + 108, y + 72, 24, 76, 2, '#fff'); box(ctx, x + 82, y + 98, 76, 24, 2, '#fff'); text(ctx, 'HOSPITAL', x + 120, y + 196, 24, '#14264d'); } else b.c.forEach((c, k) => { const hx = x + 16 + k % 2 * 108, hy = y + 16 + Math.floor(k / 2) * 108; box(ctx, hx, hy, 100, 100, 5, c); box(ctx, hx, hy, 100, 50, 5, '#ffffff26'); box(ctx, hx + 66, hy + 16, 14, 14, 2, '#5b3a2f'); }); }
+    const goal = riding ? HOSPITAL : patient, beat = Math.sin(clock * 5) * 5; ball(ctx, goal.x, goal.y, 40 + beat, riding ? '#4fdc8560' : '#ffd23f60'); ctx.strokeStyle = riding ? '#4fdc85' : '#ffd23f'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(goal.x, goal.y, 40 + beat, 0, 7); ctx.stroke(); if (!riding) { box(ctx, goal.x - 8, goal.y - 6, 16, 22, 6, '#7a3fc4'); ball(ctx, goal.x, goal.y - 13, 8, '#8a5a3c'); ctx.strokeStyle = '#8a5a3c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(goal.x + 6, goal.y); ctx.lineTo(goal.x + 16, goal.y - 16 - beat); ctx.stroke(); }
+    for (const o of cars) { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.across ? (o.way > 0 ? 0 : Math.PI) : o.way * Math.PI / 2); box(ctx, -21, -11, 44, 24, 7, '#00000030'); box(ctx, -22, -12, 44, 24, 7, o.c); box(ctx, 3, -9, 9, 18, 3, '#bfe4f5'); box(ctx, -16, -9, 6, 18, 3, '#bfe4f5'); ctx.restore(); }
+    ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(me.a); box(ctx, -25, -12, 54, 28, 6, '#00000030'); box(ctx, -27, -14, 54, 28, 6, '#fff'); box(ctx, 12, -11, 9, 22, 3, '#7fb6d6'); box(ctx, -27, -14, 36, 5, 2, '#e8303a'); box(ctx, -27, 9, 36, 5, 2, '#e8303a'); box(ctx, -15, -7, 4, 14, 0, '#e8303a'); box(ctx, -20, -2, 14, 4, 0, '#e8303a'); const on = Math.floor(clock * 7) % 2; box(ctx, 3, -10, 6, 9, 2, on ? '#5cc8ff' : '#1d62c9'); box(ctx, 3, 1, 6, 9, 2, on ? '#1d62c9' : '#5cc8ff'); ctx.restore();
+    const far = Math.hypot(goal.x - me.x, goal.y - me.y); if (far > 130) { const a = Math.atan2(goal.y - me.y, goal.x - me.x); ctx.save(); ctx.translate(me.x + Math.cos(a) * 66, me.y + Math.sin(a) * 66); ctx.rotate(a); Road.poly(ctx, '#15171c', 24, 0, -14, -19, -7, 0, -14, 19); Road.poly(ctx, riding ? '#4fdc85' : '#ffd23f', 18, 0, -10, -13, -4, 0, -10, 13); ctx.restore(); }
+    ctx.restore(); if (hurt > 0.5) { ctx.fillStyle = '#ff2d2d30'; ctx.fillRect(0, 0, W, H); } if (game.state === 'playing') Road.banner(ctx, note);
+  },
+});
+function bang(n, why) { if (hurt > 0) return; hurt = 0.9; if (riding) health -= n; note = { text: riding ? `${why} The patient felt that` : why, left: 1 }; Arcade.beep(150, 220, { to: 60, type: 'sawtooth', vol: 0.05 }); }
+function hud() { game.ui.stat('lives', lives); game.ui.stat('health', `${Math.max(0, Math.ceil(health))}%`); game.ui.stat('saved', saved); game.ui.stat('score', score); }
+</script>
+</body>
+</html>

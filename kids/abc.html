@@ -10,9 +10,19 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Tap a letter to see and hear it. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="ABC Cards">
+<meta property="og:description" content="Tap a letter to see and hear it. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/abc.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>ABC Cards</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
-<link rel="stylesheet" href="../shared/kids.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
 <style>
 :root { --bg: #ffcf3f; --ink: #3a2300; --field: #fff; --field-ink: #3a2300; --pop: #e8433f; --pop-ink: #fff; }
 .card { flex: 1; min-height: 0; width: min(100%, 700px); border: 0; border-radius: 32px; background: #fff; color: #3a2300; display: grid; place-content: center; justify-items: center; gap: 1cqh; }
@@ -24,8 +34,8 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/kids.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
 <script>
 const ui = Kids.game({ title: 'ABC Cards', intro: 'Tap a letter to see and hear it.', stats: {}, start() { show(0); } });
 document.body.dataset.kind = 'cards';

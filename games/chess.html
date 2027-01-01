@@ -10,8 +10,18 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Play the computer, or a friend. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Chess">
+<meta property="og:description" content="Play the computer, or a friend. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/chess.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Chess</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #46525e; --ink: #fff; --field: #2a323a; --field-ink: #fff; --pop: #ffd23f; }
 .board { touch-action: manipulation; border-radius: 6px; overflow: hidden; }
@@ -31,8 +41,8 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/chess.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/chess.js?v=4"></script>
 <script>
 const LEVELS = { easy: { depth: 1, ms: 200, noise: 110 }, medium: { depth: 2, ms: 500, noise: 18 }, hard: { depth: 7, ms: 900 } };
 const BASE = '<path d="M9 40v-3.500h27V40z"/>', NAMES = ['', 'pawn', 'knight', 'bishop', 'rook', 'queen', 'king'];

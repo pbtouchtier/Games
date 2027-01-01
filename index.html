@@ -10,7 +10,18 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="description" content="63 free games to play in your browser, on a phone or a computer. Nothing to install.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Small Games">
+<meta property="og:description" content="63 free games to play in your browser, on a phone or a computer. Nothing to install.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Small Games</title>
+<script>if (parent !== self) try { parent.closeGame(); } catch { /* shown inside another site */ }</script>
 <style>
 *, *::before, *::after { box-sizing: border-box; }
 body {
@@ -21,13 +32,14 @@ body {
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hero { position: relative; background: #8bdaf8; }
 #scene { display: block; width: 100%; height: clamp(330px, 58svh, 600px); touch-action: manipulation; }
-#still { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #15171cb8; color: #fff; display: grid; place-items: center; cursor: pointer; }
-#still svg { width: 18px; height: 18px; fill: currentColor; } #still .go, #still[aria-pressed="true"] .stop { display: none; } #still[aria-pressed="true"] .go { display: block; }
+.corner { position: absolute; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.corner button { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #15171cb8; color: #fff; display: grid; place-items: center; cursor: pointer; }
+#still svg { width: 18px; height: 18px; fill: currentColor; } #full svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } .corner [hidden], [hidden] { display: none !important; } #full .in, #full[aria-pressed="true"] .out { display: none; } #full[aria-pressed="true"] .in { display: inline; } #still .go, #still[aria-pressed="true"] .stop { display: none; } #still[aria-pressed="true"] .go { display: block; }
 .intro { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding: 18px max(26px, env(safe-area-inset-right)) 14px max(26px, env(safe-area-inset-left)); }
 .intro p { margin: 0; font-size: 18px; line-height: 1.35; } .intro p small { display: block; font-size: 14px; color: #c3c8d2; }
 #any { font: inherit; font-size: 20px; font-weight: 700; min-height: 56px; padding: 0 30px; border: 0; border-radius: 28px; background: #ffd23f; color: #2a1607; box-shadow: 0 5px 0 #b98a00; cursor: pointer; touch-action: manipulation; transition: transform .12s, box-shadow .12s; }
 #any:active { transform: translateY(4px); box-shadow: 0 1px 0 #b98a00; }
-:is(#any, #still):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+:is(#any, #still, #full):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 html { scroll-behavior: smooth; }
 nav { position: sticky; top: 0; z-index: 3; display: flex; gap: 8px; padding: 8px 26px 12px; background: #15171c; }
 nav a { color: #fff; text-decoration: none; font-weight: 700; font-size: 16px; min-height: 44px; padding: 0 18px; border: 2px solid #fff; border-radius: 22px; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -36,8 +48,9 @@ nav a:focus-visible { outline: 3px solid #ffcf3f; outline-offset: 3px; }
 section { scroll-margin-top: 64px; }
 .group { margin: 0; padding: 26px 26px 12px; font-size: 24px; line-height: 1.1; }
 .cards { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 250px; }
+.card { position: relative; min-width: 0; }
 .cards a {
-  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+  height: 100%; position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
   padding: 22px 26px; color: var(--ink, #fff); background: var(--bg); text-decoration: none;
 }
 .cards svg, .cards canvas { position: absolute; inset: auto 0 0 auto; width: min(78%, 333px); aspect-ratio: 4 / 3; overflow: visible; transform-origin: 100% 100%; transition: transform .35s cubic-bezier(.2, .8, .2, 1); }
@@ -48,9 +61,30 @@ section { scroll-margin-top: 64px; }
 .cards a:focus-visible { outline: 5px solid #fff; outline-offset: -9px; }
 .cards a.light:focus-visible { outline-color: #2b1d00; }
 @media (hover: hover) { .cards a:hover :is(svg, canvas) { transform: scale(1.06); } nav a:hover { background: #fff; color: #15171c; } }
+/* Favourite star on each card */
+.fav { position: absolute; z-index: 2; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: #15171c40; cursor: pointer; display: grid; place-items: center; touch-action: manipulation; }
+.card .fav svg { position: static; width: 24px; height: 24px; margin: 0; display: block; overflow: visible; animation-duration: .5s; fill: none; stroke: #fff; stroke-width: 2; stroke-linejoin: round; } .fav[aria-pressed="true"] { background: #15171c; } .fav[aria-pressed="true"] svg { fill: #ffd23f; stroke: #ffd23f; }
+.fav:focus-visible { outline: 3px solid #fff; outline-offset: 2px; } .fav.pop svg { animation: beat .5s; }
+/* Your own rows: favourites and recently played */
+.row { display: flex; gap: 12px; overflow-x: auto; padding: 0 26px 6px; scrollbar-width: thin; scrollbar-color: #4a5060 transparent; }
+.tile { flex: none; position: relative; overflow: hidden; width: 168px; height: 118px; border-radius: 16px; padding: 12px 14px; background: var(--bg); color: var(--ink, #fff); text-decoration: none; font-size: 18px; font-weight: 700; line-height: 1.1; }
+.tile span { position: relative; z-index: 1; } .tile :is(svg, canvas) { position: absolute; right: 0; bottom: 0; width: 126px; aspect-ratio: 4 / 3; overflow: visible; } .tile i { position: absolute; right: 12px; bottom: 6px; font-style: normal; font-size: 54px; line-height: 1.1; }
+.tile:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+#found .row { flex-wrap: wrap; }
+/* Festival themes */
+#greet { position: absolute; z-index: 1; top: max(12px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); max-width: calc(100% - 140px); min-height: 44px; margin: 0; padding: 8px 18px; display: flex; align-items: center; border-radius: 22px; color: #1d1206; font-size: 20px; font-weight: 700; line-height: 1.15; }
+#dress { display: flex; align-items: center; gap: 10px; font-size: 16px; } #dress select { font: inherit; height: 44px; max-width: 230px; padding: 0 12px; border: 2px solid #4a5060; border-radius: 22px; background: #15171c; color: #fff; }
+#dress select:focus-visible { outline: 3px solid #ffd23f; outline-offset: 2px; }
+/* Search */
+#search { display: flex; align-items: center; gap: 10px; flex: 0 1 340px; min-width: 200px; height: 56px; padding: 0 18px; border-radius: 28px; background: #fff; color: #15171c; }
+#search:focus-within { outline: 3px solid #ffd23f; outline-offset: 3px; } #search svg { flex: none; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; }
+#search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; font: inherit; font-size: 18px; color: inherit; } #search input::placeholder { color: #5a6170; opacity: 1; }
+.none { padding: 26px; margin: 0; font-size: 20px; } .searching .card { grid-column: auto !important; }
+/* A game opened from the menu while in full screen */
+#play { position: fixed; inset: 0; z-index: 20; width: 100%; height: 100%; border: 0; background: #15171c; }
 /* A last card left alone on its row fills the row. */
-@media (min-width: 901px) { .cards a:last-child:nth-child(3n + 1) { grid-column: 1 / -1; } .cards a:last-child:nth-child(3n + 2) { grid-column: span 2; } }
-@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } .cards a:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (min-width: 901px) { .cards .card:last-child:nth-child(3n + 1) { grid-column: 1 / -1; } .cards .card:last-child:nth-child(3n + 2) { grid-column: span 2; } }
+@media (max-width: 900px) { .cards { grid-template-columns: repeat(2, 1fr); } .cards .card:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (max-width: 560px) {
   .cards { grid-auto-rows: 178px; }
   nav { padding: 6px 10px 10px; gap: 6px; } nav a { flex: 1 1 auto; justify-content: center; padding: 0 6px; font-size: 14px; border-radius: 22px; }
@@ -61,6 +95,7 @@ section { scroll-margin-top: 64px; }
   .cards p span { display: none; } /* two to a row, so just the name and best score */
   .cards svg, .cards canvas { width: 187px; }
   #scene { height: clamp(290px, 46svh, 420px); }
+  #search { flex: none; width: 100%; max-width: 340px; height: 50px; } .fav { top: auto; bottom: 8px; right: auto; left: 8px; } .row { padding: 0 14px 6px; gap: 8px; } .tile { width: 140px; height: 104px; font-size: 16px; }
   .intro { padding: 14px 14px 10px; flex-direction: column; gap: 10px; text-align: center; } .intro p { font-size: 16px; } #any { width: 100%; max-width: 340px; }
   main { padding-bottom: env(safe-area-inset-bottom); }
 }
@@ -103,36 +138,43 @@ section { scroll-margin-top: 64px; }
 .still [class*="a-"] { animation: none !important; }
 @media (max-height: 480px) and (min-width: 561px) { #scene { height: 74svh; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .cards :is(svg, canvas) { transition: none; } .cards a:hover :is(svg, canvas) { transform: none; } }
+@media (max-width: 480px) { #greet { font-size: min(14px, 3.7vw); padding: 0 11px; white-space: nowrap; max-width: calc(100% - 126px); } }
+@media (max-width: 374px) { nav { padding-inline: 6px; gap: 4px; } nav a { padding: 0 2px; font-size: 12.5px; gap: 2px; border-width: 1.5px; } }
 </style>
 </head>
 <body>
 <header>
   <h1 class="sr">Small Games</h1>
   <div class="hero">
-    <canvas id="scene" data-banner="47 games to play!" aria-hidden="true"></canvas>
-    <button type="button" id="still" aria-pressed="false" aria-label="Pause the animations"><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg><svg class="go" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l13 8-13 8z"/></svg></button>
+    <canvas id="scene" data-banner="63 games to play!" aria-hidden="true"></canvas>
+    <p id="greet" hidden></p>
+    <div class="corner"><button type="button" id="full" aria-label="Full screen" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="out" d="M3 7V3h4M13 3h4v4M17 13v4h-4M7 17H3v-4"/><path class="in" d="M7 3v4H3M17 7h-4V3M13 17v-4h4M3 13h4v4"/></svg></button><button type="button" id="still" aria-pressed="false" aria-label="Pause the animations"><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg><svg class="go" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l13 8-13 8z"/></svg></button></div>
   </div>
   <div class="intro">
     <button type="button" id="any">Surprise me</button>
-    <p>Pick a game and play. Nothing to install.<small>Your best scores are saved in this browser.<span id="tip" hidden> To hide the browser bars, add this page to your Home Screen.</span></small></p>
+    <label id="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15.500 15.500L21 21"/></svg><input type="search" placeholder="Find a game" aria-label="Find a game" autocomplete="off" enterkeyhint="search"></label>
+    <p>Pick a game and play. Nothing to install.<small>Your best scores are saved in this browser.<span id="offline" hidden> Ready to play without internet.</span><span id="tip" hidden> To hide the browser bars, add this page to your Home Screen.</span></small></p>
+    <label id="dress">Theme <select aria-label="Theme"></select></label>
   </div>
 </header>
 <nav aria-label="Kinds of game">
   <a class="kids" href="kids/index.html"><span aria-hidden="true">🧸</span> Kids</a><a href="#action">Action</a><a href="#drive">Drive</a><a href="#board">Tabletop</a><a href="#puzzles">Puzzles</a>
 </nav>
 <main>
+<section id="yours" aria-label="Your games"></section>
+<section id="found" aria-live="polite" hidden></section>
 <section id="action">
 <h2 class="group">Action</h2>
 <div class="cards">
-  <a href="games/snake.html" style="--bg:#1f6b45">
+  <div class="card"><a href="games/snake.html" style="--bg:#1f6b45">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g class="a-slide"><path d="M560 250H250V170H340V90H230" fill="none" stroke="#ffd23f" stroke-width="34" stroke-linejoin="round" stroke-linecap="round"/>
       <circle cx="230" cy="83" r="4" fill="#15382a"/><circle cx="230" cy="97" r="4" fill="#15382a"/></g>
       <circle class="a-eaten" cx="165" cy="90" r="16" fill="#ff6b5e"/>
     </svg>
     <h2>Snake</h2><p><span>Eat, grow, don’t bite yourself.<br></span><b data-best="snake"></b></p>
-  </a>
-  <a href="games/bricks.html" style="--bg:#c23a26">
+  </a></div>
+  <div class="card"><a href="games/bricks.html" style="--bg:#c23a26">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g fill="#ffb59f"><path d="M212 84h56v22h-56zM274 84h56v22h-56zM336 84h56v22h-56z"/></g>
       <g fill="#ffd23f"><path d="M274 112h56v22h-56zM336 112h56v22h-56z"/></g>
@@ -140,8 +182,8 @@ section { scroll-margin-top: 64px; }
       <circle class="a-ball" cx="262" cy="178" r="10" fill="#fff"/><rect class="a-bat" x="250" y="248" width="100" height="14" rx="7" fill="#3a0f0a"/>
     </svg>
     <h2>Brick Breaker</h2><p><span>Clear the wall, catch the power-ups.<br></span><b data-best="bricks"></b></p>
-  </a>
-  <a href="games/stackfall.html" style="--bg:#2447c9">
+  </a></div>
+  <div class="card"><a href="games/stackfall.html" style="--bg:#2447c9">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g stroke="#2447c9" stroke-width="3">
         <path class="a-fall" fill="#ff7bac" d="M280 70h36v36h-36zM316 70h36v36h-36zM352 70h36v36h-36zM316 106h36v36h-36z"/>
@@ -150,8 +192,8 @@ section { scroll-margin-top: 64px; }
       </g>
     </svg>
     <h2>Stackfall</h2><p><span>Pack falling blocks into full rows.<br></span><b data-best="stackfall"></b></p>
-  </a>
-  <a href="games/drift.html" style="--bg:#262a35">
+  </a></div>
+  <div class="card"><a href="games/drift.html" style="--bg:#262a35">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round">
         <path class="a-spin" d="M318 60l34-8 30 22 4 38-26 30-40-4-24-26 6-30z"/><path class="a-spin back" d="M232 118l18-8 18 10 2 20-16 14-20-6z"/>
@@ -159,145 +201,204 @@ section { scroll-margin-top: 64px; }
       <path class="a-shot" d="M314 208l6-7M328 191l6-7" stroke="#ff8a3d" stroke-width="4" stroke-linecap="round"/>
     </svg>
     <h2>Drift</h2><p><span>Fly a tiny ship through breaking rocks.<br></span><b data-best="drift"></b></p>
-  </a>
-  <a class="light" href="games/flutter.html" style="--bg:#8fd3f4;--ink:#0b2c3d">
+  </a></div>
+  <div class="card"><a class="light" href="games/flutter.html" style="--bg:#8fd3f4;--ink:#0b2c3d">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g fill="#23794a"><rect x="318" y="-300" width="62" height="410" rx="12"/><rect x="318" y="212" width="62" height="200" rx="12"/></g><g fill="#ff7f9f"><circle cx="334" cy="92" r="5"/><circle cx="364" cy="74" r="5"/><circle cx="336" cy="234" r="5"/><circle cx="364" cy="256" r="5"/></g><g class="a-bob"><g transform="translate(262 158) rotate(-10)"><ellipse class="a-flap" cx="-4" cy="-26" rx="11" ry="18" fill="#fff"/><ellipse class="a-flap" cx="12" cy="-26" rx="10" ry="16" fill="#fff"/><ellipse rx="31" ry="23" fill="#ffc92e"/><path d="M-14-20.500v41M1-23v46" stroke="#0b2c3d" stroke-width="8"/><circle cx="19" cy="-5" r="4" fill="#0b2c3d"/></g></g>
     </svg>
     <h2>Flutter</h2><p><span>Flap a bee through the hedges.<br></span><b data-best="flutter"></b></p>
-  </a>
-  <a class="light" href="games/dash.html" style="--bg:#f08a3c;--ink:#2b1200">
+  </a></div>
+  <div class="card"><a class="light" href="games/dash.html" style="--bg:#f08a3c;--ink:#2b1200">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <path d="M190 252q0-12 12-12h298v160H190z" fill="#8c2f1b"/><path d="M322 240l8-38 22-16 24 8 12 46z" fill="#4a1a10"/><g class="a-leap"><g transform="translate(222 176) scale(1.5)"><path d="M10 32l-9 9M19 32l10 7" stroke="#0f4a58" stroke-width="7" stroke-linecap="round"/><path d="M3 24l-16-3" stroke="#c22f1b" stroke-width="5" stroke-linecap="round"/><rect width="29" height="33" rx="10" fill="#12788f"/><circle cx="21" cy="11" r="5.500" fill="#fff"/><circle cx="23" cy="11" r="2.600" fill="#2b1200"/></g></g><g fill="#fff6d8" stroke="#b06a00" stroke-width="4"><circle class="a-coin" style="--i:0" cx="300" cy="126" r="11"/><circle class="a-coin" style="--i:1" cx="338" cy="112" r="11"/><circle class="a-coin" style="--i:2" cx="376" cy="126" r="11"/></g>
     </svg>
     <h2>Dash</h2><p><span>Run, jump, don’t trip.<br></span><b data-best="dash"></b></p>
-  </a>
-  <a class="light" href="games/bubbles.html" style="--bg:#c9b8f5;--ink:#22124a">
+  </a></div>
+  <div class="card"><a class="light" href="games/bubbles.html" style="--bg:#c9b8f5;--ink:#22124a">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <circle cx="240" cy="92" r="22" fill="#ff6b7d"/><circle cx="286" cy="92" r="22" fill="#ff6b7d"/><circle cx="332" cy="92" r="22" fill="#fff"/><circle class="a-pop" cx="378" cy="92" r="22" fill="#ffb21f"/><circle cx="263" cy="132" r="22" fill="#2f8f66"/><circle cx="309" cy="132" r="22" fill="#fff"/><circle class="a-pop" cx="355" cy="132" r="22" fill="#ffb21f"/><circle cx="332" cy="172" r="22" fill="#2f8f66"/><circle class="a-shoot" cx="300" cy="250" r="22" fill="#ffb21f"/><path d="M306 226l10-28" stroke="#22124a" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/>
     </svg>
     <h2>Bubbles</h2><p><span>Match three and pop them.<br></span><b data-best="bubbles"></b></p>
-  </a>
-  <a href="games/nibble.html" style="--bg:#3a2a5e">
+  </a></div>
+  <div class="card"><a href="games/nibble.html" style="--bg:#3a2a5e">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g fill="#ffe6b0"><circle class="a-crumb" style="--i:1" cx="236" cy="200" r="6"/><circle class="a-crumb" style="--i:0" cx="262" cy="200" r="6"/></g><path d="M200 156H400M200 244H400" stroke="#7b5cc4" stroke-width="20" stroke-linecap="round"/><g class="a-run"><g transform="translate(300 200) scale(-1.8 1.8)"><path d="M-10 3Q-18 9-21 0" fill="none" stroke="#ff9db5" stroke-width="3"/><ellipse cx="-1" cy="1" rx="12" ry="9.500" fill="#e9e4f2"/><path d="M4-7L15 2 5 9z" fill="#e9e4f2"/><circle cy="-8" r="5" fill="#ff9db5"/><circle cx="14.500" cy="2" r="2.200" fill="#ff9db5"/><circle cx="7" cy="-1" r="1.900" fill="#17102b"/></g></g><g class="a-run cat"><g transform="translate(370 200) scale(1.9)"><path d="M-12-4L-11-15-3-10 3-10 11-15 12-4z" fill="#ff8a3d"/><circle r="12.500" fill="#ff8a3d"/><g fill="#fff"><circle cx="-5" cy="-2" r="4"/><circle cx="5" cy="-2" r="4"/></g><g fill="#17102b"><circle cx="-6.800" cy="-2" r="2"/><circle cx="3.200" cy="-2" r="2"/></g></g></g>
     </svg>
     <h2>Nibble</h2><p><span>Eat the crumbs, dodge the cats.<br></span><b data-best="nibble"></b></p>
-  </a>
-  <a class="light" href="games/moles.html" style="--bg:#8fd06a;--ink:#0f2408">
+  </a></div>
+  <div class="card"><a class="light" href="games/moles.html" style="--bg:#8fd06a;--ink:#0f2408">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <ellipse cx="310" cy="244" rx="86" ry="26" fill="#8a5a33"/><ellipse cx="310" cy="240" rx="68" ry="18" fill="#2d1a0d"/><clipPath id="hole"><path d="M200-60H420V240H378a68 18 0 0 1-136 0H200z"/></clipPath><g clip-path="url(#hole)"><g class="a-duck"><path d="M260 240V160a50 50 0 0 1 100 0V240q-50 18-100 0z" fill="#7a5238"/><ellipse cx="310" cy="182" rx="30" ry="22" fill="#b98a66"/><ellipse cx="310" cy="168" rx="11" ry="8" fill="#ff8fa3"/><circle cx="291" cy="148" r="6" fill="#1d120b"/><circle cx="329" cy="148" r="6" fill="#1d120b"/><path d="M303 182h14v12h-14z" fill="#fff"/></g></g><path d="M234 244a76 26 0 0 0 152 0" fill="none" stroke="#a87042" stroke-width="9"/>
     </svg>
     <h2>Whack-a-Mole</h2><p><span>Bop them before they duck.<br></span><b data-best="moles"></b></p>
-  </a>
+  </a></div>
+  <div class="card"><a href="games/pinball.html" style="--bg:#ff2e7e">
+    <svg viewBox="0 0 400 300" aria-hidden="true">
+      <g stroke="#fff" stroke-width="7"><g class="a-beat"><circle cx="208" cy="92" r="38" fill="#ffe14d"/></g><circle cx="322" cy="104" r="34" fill="#5cc8ff"/></g><circle cx="208" cy="92" r="12" fill="#ff2e7e"/><circle cx="322" cy="104" r="11" fill="#ff2e7e"/>
+      <g stroke="#ffe14d" stroke-width="22" stroke-linecap="round"><path d="M150 232L232 268"/><path d="M378 232L296 268"/></g><circle cx="150" cy="232" r="6" fill="#ff2e7e"/><circle cx="378" cy="232" r="6" fill="#ff2e7e"/>
+      <circle class="a-ball" cx="196" cy="176" r="17" fill="#fff"/></svg>
+    <h2>Pinball</h2><p><span>Keep the ball up.<br></span><b data-best="pinball"></b></p>
+  </a></div>
 </div>
 </section>
 <section id="drive">
 <h2 class="group">Drive and fly</h2>
 <div class="cards">
-  <a href="drive/car.html" style="--bg:#b3262e">
+  <div class="card"><a href="drive/car.html" style="--bg:#b3262e">
     <canvas data-art="car" aria-hidden="true"></canvas>
     <h2>Road Race</h2><p><span>Beat the clock to each checkpoint.<br></span><b data-best="car"></b></p>
-  </a>
-  <a class="light" href="drive/motorbike.html" style="--bg:#ff7a2f;--ink:#2a0f00">
+  </a></div>
+  <div class="card"><a class="light" href="drive/motorbike.html" style="--bg:#ff7a2f;--ink:#2a0f00">
     <canvas data-art="motorbike" aria-hidden="true"></canvas>
     <h2>Motorbike</h2><p><span>Weave through fast traffic.<br></span><b data-best="motorbike"></b></p>
-  </a>
-  <a class="light" href="drive/scooter.html" style="--bg:#1fae8e;--ink:#04261e">
+  </a></div>
+  <div class="card"><a class="light" href="drive/scooter.html" style="--bg:#1fae8e;--ink:#04261e">
     <canvas data-art="scooter" aria-hidden="true"></canvas>
     <h2>Scooter Delivery</h2><p><span>Throw parcels to the right doors.<br></span><b data-best="scooter"></b></p>
-  </a>
-  <a class="light" href="drive/bus.html" style="--bg:#ffc52e;--ink:#2e2000">
+  </a></div>
+  <div class="card"><a class="light" href="drive/bus.html" style="--bg:#ffc52e;--ink:#2e2000">
     <canvas data-art="bus" aria-hidden="true"></canvas>
     <h2>Bus Route</h2><p><span>Pick people up, keep to time.<br></span><b data-best="bus"></b></p>
-  </a>
-  <a href="drive/truck.html" style="--bg:#2a4d8f">
+  </a></div>
+  <div class="card"><a href="drive/truck.html" style="--bg:#2a4d8f">
     <canvas data-art="truck" aria-hidden="true"></canvas>
     <h2>Truck Haul</h2><p><span>Don’t let the load tip off.<br></span><b data-best="truck"></b></p>
-  </a>
-  <a href="drive/train.html" style="--bg:#19734f">
+  </a></div>
+  <div class="card"><a href="drive/train.html" style="--bg:#19734f">
     <canvas data-art="train" aria-hidden="true"></canvas>
     <h2>Train Driver</h2><p><span>Signals, stations, smooth stops.<br></span><b data-best="train"></b></p>
-  </a>
-  <a href="drive/plane.html" style="--bg:#3b82d6">
+  </a></div>
+  <div class="card"><a href="drive/plane.html" style="--bg:#3b82d6">
     <canvas data-art="plane" aria-hidden="true"></canvas>
     <h2>Pilot</h2><p><span>Take off, fly the rings, land.<br></span><b data-best="plane"></b></p>
-  </a>
-  <a class="light" href="drive/helicopter.html" style="--bg:#f2b233;--ink:#2b1a00">
+  </a></div>
+  <div class="card"><a class="light" href="drive/helicopter.html" style="--bg:#f2b233;--ink:#2b1a00">
     <canvas data-art="helicopter" aria-hidden="true"></canvas>
     <h2>Helicopter Rescue</h2><p><span>Save people from the flood.<br></span><b data-best="helicopter"></b></p>
-  </a>
-  <a href="drive/boat.html" style="--bg:#0b4f8a">
+  </a></div>
+  <div class="card"><a href="drive/boat.html" style="--bg:#0b4f8a">
     <canvas data-art="boat" aria-hidden="true"></canvas>
     <h2>Speedboat</h2><p><span>Slalom between the buoys.<br></span><b data-best="boat"></b></p>
-  </a>
+  </a></div>
+  <div class="card"><a href="drive/tractor.html" style="--bg:#5a9a3c">
+    <canvas data-art="tractor" aria-hidden="true"></canvas>
+    <h2>Tractor Harvest</h2><p><span>Cut the wheat. Mind the sheep.<br></span><b data-best="tractor"></b></p>
+  </a></div>
+  <div class="card"><a href="drive/fire.html" style="--bg:#d9232e">
+    <canvas data-art="fire" aria-hidden="true"></canvas>
+    <h2>Fire Engine</h2><p><span>Race there, then aim the hose.<br></span><b data-best="fire"></b></p>
+  </a></div>
+  <div class="card"><a class="light" href="drive/ambulance.html" style="--bg:#f4f7fb;--ink:#14264d">
+    <canvas data-art="ambulance" aria-hidden="true"></canvas>
+    <h2>Ambulance</h2><p><span>Hurry, but don’t bump.<br></span><b data-best="ambulance"></b></p>
+  </a></div>
+  <div class="card"><a href="drive/police.html" style="--bg:#1d3f8f">
+    <canvas data-art="police" aria-hidden="true"></canvas>
+    <h2>Police Chase</h2><p><span>Catch the getaway car.<br></span><b data-best="police"></b></p>
+  </a></div>
+  <div class="card"><a href="drive/submarine.html" style="--bg:#0e6f8f">
+    <canvas data-art="submarine" aria-hidden="true"></canvas>
+    <h2>Submarine</h2><p><span>Treasure, sharks and mines.<br></span><b data-best="submarine"></b></p>
+  </a></div>
+  <div class="card"><a href="drive/rocket.html" style="--bg:#4b2f9e">
+    <canvas data-art="rocket" aria-hidden="true"></canvas>
+    <h2>Rocket Landing</h2><p><span>Touch down softly.<br></span><b data-best="rocket"></b></p>
+  </a></div>
 </div>
 </section>
 <section id="board">
 <h2 class="group">Tabletop</h2>
 <div class="cards">
-  <a href="games/chess.html" style="--bg:#46525e">
+  <div class="card"><a href="games/chess.html" style="--bg:#46525e">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <path fill="#e6e9ec" d="M232 76h56v56h-56z"/><path fill="#8fa3b5" d="M288 76h56v56h-56z"/><path fill="#e6e9ec" d="M344 76h56v56h-56z"/><path fill="#8fa3b5" d="M232 132h56v56h-56z"/><path fill="#e6e9ec" d="M288 132h56v56h-56z"/><path fill="#8fa3b5" d="M344 132h56v56h-56z"/><path fill="#e6e9ec" d="M232 188h56v56h-56z"/><path fill="#8fa3b5" d="M288 188h56v56h-56z"/><path fill="#e6e9ec" d="M344 188h56v56h-56z"/><g class="a-knight"><g transform="translate(278 172) scale(1.7)" fill="#fff" stroke="#1d262e" stroke-width="1.8" stroke-linejoin="round"><path d="M14 36.500c0-9 9-10 9-17-3 3-6 4-10 4.500L10.500 20l7-9L19 5l4.500 3.500C32 11 34.500 20 33 36.500z"/><circle cx="20.500" cy="14" r="1"/><path d="M9 40v-3.500h27V40z"/></g></g>
     </svg>
     <h2>Chess</h2><p><span>Play the computer, or a friend.<br></span><b data-best="chess"></b></p>
-  </a>
-  <a href="games/checkers.html" style="--bg:#1d5c63">
+  </a></div>
+  <div class="card"><a href="games/checkers.html" style="--bg:#1d5c63">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <rect x="232" y="76" width="56" height="56" fill="#f0e3c8"/><rect x="288" y="76" width="56" height="56" fill="#2f7d78"/><rect x="344" y="76" width="56" height="56" fill="#f0e3c8"/><rect x="232" y="132" width="56" height="56" fill="#2f7d78"/><rect x="288" y="132" width="56" height="56" fill="#f0e3c8"/><rect x="344" y="132" width="56" height="56" fill="#2f7d78"/><rect x="232" y="188" width="56" height="56" fill="#f0e3c8"/><rect x="288" y="188" width="56" height="56" fill="#2f7d78"/><rect x="344" y="188" width="56" height="56" fill="#f0e3c8"/><circle class="a-hop" style="--i:0" cx="316" cy="109" r="21" fill="#0b2529"/><circle class="a-hop" style="--i:1" cx="316" cy="104" r="21" fill="#d23b34" stroke="#8f1f1c" stroke-width="5"/><circle class="a-hop" style="--i:2" cx="260" cy="165" r="21" fill="#0b2529"/><circle class="a-hop" style="--i:3" cx="260" cy="160" r="21" fill="#fff" stroke="#cfc3a8" stroke-width="5"/><circle class="a-hop" style="--i:4" cx="316" cy="221" r="21" fill="#0b2529"/><circle class="a-hop" style="--i:5" cx="316" cy="216" r="21" fill="#fff" stroke="#cfc3a8" stroke-width="5"/><circle class="a-hop" style="--i:6" cx="372" cy="165" r="21" fill="#0b2529"/><circle class="a-hop" style="--i:7" cx="372" cy="160" r="21" fill="#d23b34" stroke="#8f1f1c" stroke-width="5"/>
     </svg>
     <h2>Checkers</h2><p><span>Jump, capture, get crowned.<br></span><b data-best="checkers"></b></p>
-  </a>
-  <a class="light" href="games/ludo.html" style="--bg:#fff3d6;--ink:#2a2140">
+  </a></div>
+  <div class="card"><a class="light" href="games/ludo.html" style="--bg:#fff3d6;--ink:#2a2140">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g class="a-dice"><g transform="rotate(-9 280 150)"><rect x="232" y="102" width="96" height="96" rx="20" fill="#fff" stroke="#2a2140" stroke-width="6"/><circle cx="258" cy="128" r="8" fill="#2a2140"/><circle cx="302" cy="128" r="8" fill="#2a2140"/><circle cx="280" cy="150" r="8" fill="#2a2140"/><circle cx="258" cy="172" r="8" fill="#2a2140"/><circle cx="302" cy="172" r="8" fill="#2a2140"/></g></g><g class="a-hop" style="--i:0"><path d="M348 146q0-30 20-34 20 4 20 34z" fill="#e03a3e"/><circle cx="368" cy="102" r="15" fill="#e03a3e"/></g><g class="a-hop" style="--i:1"><path d="M342 242q0-30 20-34 20 4 20 34z" fill="#1e9e58"/><circle cx="362" cy="198" r="15" fill="#1e9e58"/></g><g class="a-hop" style="--i:2"><path d="M286 268q0-30 20-34 20 4 20 34z" fill="#2a6fdb"/><circle cx="306" cy="224" r="15" fill="#2a6fdb"/></g><g class="a-hop" style="--i:3"><path d="M226 266q0-30 20-34 20 4 20 34z" fill="#f5b800"/><circle cx="246" cy="222" r="15" fill="#f5b800"/></g>
     </svg>
     <h2>Ludo</h2><p><span>Race four pieces home.<br></span><b data-best="ludo"></b></p>
-  </a>
-  <a href="games/four.html" style="--bg:#5b2a9d">
+  </a></div>
+  <div class="card"><a href="games/four.html" style="--bg:#5b2a9d">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <circle cx="250" cy="100" r="19" fill="#3f1a75"/><circle cx="296" cy="100" r="19" fill="#3f1a75"/><circle class="a-drop" cx="342" cy="100" r="19" fill="#ff6b5e"/><circle cx="388" cy="100" r="19" fill="#3f1a75"/><circle cx="250" cy="146" r="19" fill="#3f1a75"/><circle cx="296" cy="146" r="19" fill="#3f1a75"/><circle cx="342" cy="146" r="19" fill="#ffd23f"/><circle cx="388" cy="146" r="19" fill="#ff6b5e"/><circle cx="250" cy="192" r="19" fill="#3f1a75"/><circle cx="296" cy="192" r="19" fill="#ffd23f"/><circle cx="342" cy="192" r="19" fill="#ff6b5e"/><circle cx="388" cy="192" r="19" fill="#ffd23f"/><circle cx="250" cy="238" r="19" fill="#ffd23f"/><circle cx="296" cy="238" r="19" fill="#ff6b5e"/><circle cx="342" cy="238" r="19" fill="#ffd23f"/><circle cx="388" cy="238" r="19" fill="#ff6b5e"/>
     </svg>
     <h2>Four in a Row</h2><p><span>Line up four before they do.<br></span><b data-best="four"></b></p>
-  </a>
-  <a class="light" href="games/dots.html" style="--bg:#ffd84a;--ink:#1c2541">
+  </a></div>
+  <div class="card"><a class="light" href="games/dots.html" style="--bg:#ffd84a;--ink:#1c2541">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <rect x="244" y="90" width="64" height="64" fill="#bcd6ff"/><rect class="a-fill" x="308" y="154" width="64" height="64" fill="#ffb9ac"/><g fill="none" stroke-width="9" stroke-linecap="round"><path d="M244 90h64v64h-64z" stroke="#1769e0"/><path class="a-draw" pathLength="1" d="M308 154h64v64h-64z" stroke="#e2432e"/><path d="M244 218h64" stroke="#1769e0"/></g><g fill="#1c2541"><circle cx="244" cy="90" r="9"/><circle cx="244" cy="154" r="9"/><circle cx="244" cy="218" r="9"/><circle cx="308" cy="90" r="9"/><circle cx="308" cy="154" r="9"/><circle cx="308" cy="218" r="9"/><circle cx="372" cy="90" r="9"/><circle cx="372" cy="154" r="9"/><circle cx="372" cy="218" r="9"/></g>
     </svg>
     <h2>Dots and Boxes</h2><p><span>Close more boxes than they do.<br></span><b data-best="dots"></b></p>
-  </a>
-  <a href="games/solitaire.html" style="--bg:#7a1f33">
+  </a></div>
+  <div class="card"><a href="games/solitaire.html" style="--bg:#7a1f33">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
       <g class="a-fan" style="--d:-1"><g transform="rotate(-14 251 175)"><rect x="206" y="112" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="228" y="146" font-size="30" fill="#1d1d26">Q</text><text x="254" y="212" font-size="58" fill="#1d1d26">♠&#xFE0E;</text></g></g><g class="a-fan" style="--d:0"><g transform="rotate(0 295 161)"><rect x="250" y="98" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="272" y="132" font-size="30" fill="#c21f2e">J</text><text x="298" y="198" font-size="58" fill="#c21f2e">♥&#xFE0E;</text></g></g><g class="a-fan" style="--d:1"><g transform="rotate(13 339 171)"><rect x="294" y="108" width="90" height="126" rx="9" fill="#fff" stroke="#561021" stroke-width="2"/><text x="316" y="142" font-size="30" fill="#1d1d26">10</text><text x="342" y="208" font-size="58" fill="#1d1d26">♣&#xFE0E;</text></g></g>
     </svg>
     <h2>Solitaire</h2><p><span>Sort the deck, ace to king.<br></span><b data-best="solitaire"></b></p>
-  </a>
-  <a href="games/pairs.html" style="--bg:#c2356c">
+  </a></div>
+  <div class="card"><a href="games/pairs.html" style="--bg:#c2356c">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g fill="#7d1a42"><rect class="a-flip" x="222" y="78" width="78" height="78" rx="9"/><rect class="a-flip" x="310" y="166" width="78" height="78" rx="9"/></g><g fill="none" stroke="#c2356c" stroke-width="7"><circle class="a-flip" cx="261" cy="117" r="15"/><circle class="a-flip" cx="349" cy="205" r="15"/></g><g fill="#fff"><rect x="310" y="78" width="78" height="78" rx="9"/><rect x="222" y="166" width="78" height="78" rx="9"/></g><g class="a-beat"><path id="h" d="M349 144c-26-18-28-33-23-41 7-10 18-8 23 2 5-10 16-12 23-2 5 8 3 23-23 41z" fill="#d6263f"/></g><g class="a-beat"><use href="#h" transform="translate(-88 88)"/>
     </g></svg>
     <h2>Pairs</h2><p><span>Remember where they were.<br></span><b data-best="pairs-small"></b></p>
-  </a>
-  <a href="games/hockey.html" style="--bg:#0f6fae">
+  </a></div>
+  <div class="card"><a href="games/hockey.html" style="--bg:#0f6fae">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <path d="M200 170H400" stroke="#6fb4e0" stroke-width="5"/><circle cx="310" cy="170" r="50" fill="none" stroke="#6fb4e0" stroke-width="5"/><g class="a-foe"><circle cx="352" cy="96" r="32" fill="#ab2614"/><circle cx="352" cy="92" r="27" fill="#e2432e"/><circle cx="352" cy="92" r="11" fill="#ffc4ba"/></g><g class="a-you"><circle cx="256" cy="240" r="32" fill="#0b2f6b"/><circle cx="256" cy="236" r="27" fill="#2f86ff"/><circle cx="256" cy="236" r="11" fill="#cfe2ff"/></g><g class="a-puck"><circle cx="300" cy="160" r="19" fill="#0b2f4a"/><circle cx="300" cy="160" r="12" fill="none" stroke="#ffcf33" stroke-width="4"/>
     </g></svg>
     <h2>Air Hockey</h2><p><span>Beat the computer, or a friend.<br></span><b data-best="hockey"></b></p>
-  </a>
+  </a></div>
+  <div class="card"><a href="games/snakes.html" style="--bg:#2f9e6b">
+    <svg viewBox="0 0 400 300" aria-hidden="true">
+      <g transform="translate(112 84) scale(.72)"><g><rect x="140" y="40" width="64" height="64" fill="#ffe9ad"/><rect x="204" y="40" width="64" height="64" fill="#bfe6cf"/><rect x="268" y="40" width="64" height="64" fill="#ffd0c2"/><rect x="332" y="40" width="64" height="64" fill="#cfe0fb"/><rect x="140" y="104" width="64" height="64" fill="#bfe6cf"/><rect x="204" y="104" width="64" height="64" fill="#ffd0c2"/><rect x="268" y="104" width="64" height="64" fill="#cfe0fb"/><rect x="332" y="104" width="64" height="64" fill="#ffe9ad"/><rect x="140" y="168" width="64" height="64" fill="#ffd0c2"/><rect x="204" y="168" width="64" height="64" fill="#cfe0fb"/><rect x="268" y="168" width="64" height="64" fill="#ffe9ad"/><rect x="332" y="168" width="64" height="64" fill="#bfe6cf"/><rect x="140" y="232" width="64" height="64" fill="#cfe0fb"/><rect x="204" y="232" width="64" height="64" fill="#ffe9ad"/><rect x="268" y="232" width="64" height="64" fill="#bfe6cf"/><rect x="332" y="232" width="64" height="64" fill="#ffd0c2"/></g>
+      <g fill="none" stroke="#8a5426" stroke-width="8" stroke-linecap="round"><path d="M158 270L204 72M190 276L236 80M166 236L198 244M176 192L208 200M187 148L219 156M197 104L229 112"/></g>
+      <path d="M352 76C292 92 366 142 318 166S346 224 292 262" fill="none" stroke="#d9336f" stroke-width="20" stroke-linecap="round"/><path d="M352 76C292 92 366 142 318 166S346 224 292 262" fill="none" stroke="#ffc2d6" stroke-width="6" stroke-dasharray="8 13"/>
+      <g class="a-leap"><path d="M156 262c2-16 10-20 8-30a16 16 0 1 1 22 0c-2 10 7 14 9 30z" fill="#2a6fdb" stroke="#16301f" stroke-width="5"/></g><ellipse cx="354" cy="72" rx="20" ry="16" fill="#d9336f"/><circle cx="348" cy="66" r="5" fill="#fff"/><circle cx="362" cy="66" r="5" fill="#fff"/><circle cx="348" cy="67" r="2.5"/><circle cx="362" cy="67" r="2.5"/></g></svg>
+    <h2>Snakes and Ladders</h2><p><span>Climb up, slide down.<br></span><b data-best="snakes"></b></p>
+  </a></div>
+  <div class="card"><a href="games/carrom.html" style="--bg:#8a4b23">
+    <svg viewBox="0 0 400 300" aria-hidden="true">
+      <g transform="translate(60 45) scale(.85)"><rect x="128" y="20" width="268" height="268" rx="14" fill="#3a1c0a"/><rect x="146" y="38" width="232" height="232" fill="#f0cf98"/><g fill="#1c0e05"><circle cx="160" cy="52" r="19"/><circle cx="364" cy="52" r="19"/><circle cx="160" cy="256" r="19"/><circle cx="364" cy="256" r="19"/></g><circle cx="262" cy="132" r="60" fill="none" stroke="#7a3b1c" stroke-width="3"/>
+      <circle cx="262" cy="132" r="19" fill="#d9233f"/><circle cx="262" cy="132" r="11" fill="none" stroke="#00000030" stroke-width="3"/><circle cx="300" cy="132" r="19" fill="#fff8ea"/><circle cx="300" cy="132" r="11" fill="none" stroke="#00000030" stroke-width="3"/><circle cx="224" cy="132" r="19" fill="#2b2421"/><circle cx="224" cy="132" r="11" fill="none" stroke="#00000030" stroke-width="3"/><circle cx="281" cy="99" r="19" fill="#2b2421"/><circle cx="281" cy="99" r="11" fill="none" stroke="#00000030" stroke-width="3"/><circle cx="243" cy="99" r="19" fill="#fff8ea"/><circle cx="243" cy="99" r="11" fill="none" stroke="#00000030" stroke-width="3"/><circle cx="243" cy="165" r="19" fill="#fff8ea"/><circle cx="243" cy="165" r="11" fill="none" stroke="#00000030" stroke-width="3"/><circle cx="281" cy="165" r="19" fill="#2b2421"/><circle cx="281" cy="165" r="11" fill="none" stroke="#00000030" stroke-width="3"/>
+      <g class="a-you"><circle cx="230" cy="232" r="25" fill="#ffd23f"/><circle cx="230" cy="232" r="15" fill="none" stroke="#e2432e" stroke-width="4"/></g></g></svg>
+    <h2>Carrom</h2><p><span>Flick, pocket, cover the queen.<br></span><b data-best="carrom"></b></p>
+  </a></div>
+  <div class="card"><a href="games/tennis.html" style="--bg:#d94f2b">
+    <svg viewBox="0 0 400 300" aria-hidden="true">
+      <path d="M176 96H352L396 262H132z" fill="#1769c9"/><path d="M264 96V262M176 96H352L396 262H132z" fill="none" stroke="#fff" stroke-width="5"/><path d="M146 150H382V176H146z" fill="#ffffff70"/><path d="M146 150H382" stroke="#fff" stroke-width="6"/>
+      <g class="a-foe"><ellipse cx="300" cy="62" rx="24" ry="27" fill="#20242e"/><path d="M300 86v22" stroke="#e9c48d" stroke-width="9" stroke-linecap="round"/></g><circle class="a-puck" cx="246" cy="128" r="11" fill="#ffe08a"/>
+      <g class="a-you"><path d="M206 244l-12 40" stroke="#e9c48d" stroke-width="17" stroke-linecap="round"/><ellipse cx="216" cy="206" rx="42" ry="47" fill="#8e1119"/><ellipse cx="216" cy="204" rx="37" ry="42" fill="#ff5a4d"/></g></svg>
+    <h2>Table Tennis</h2><p><span>First to eleven.<br></span><b data-best="tennis"></b></p>
+  </a></div>
+  <div class="card"><a class="light" href="games/golf.html" style="--bg:#3fb56b;--ink:#06331a">
+    <svg viewBox="0 0 400 300" aria-hidden="true">
+      <path d="M126 262Q262 196 400 244V300H126z" fill="#2c9654"/><ellipse cx="316" cy="238" rx="25" ry="9" fill="#06331a"/><path d="M316 238V66" stroke="#fff" stroke-width="7" stroke-linecap="round"/><g class="a-flag"><path d="M319 66L384 90 319 116z" fill="#e8433f"/></g>
+      <g class="a-hop"><circle cx="196" cy="232" r="18" fill="#fff"/><g fill="#c9d3dc"><circle cx="190" cy="227" r="2.5"/><circle cx="200" cy="225" r="2.5"/><circle cx="197" cy="235" r="2.5"/></g></g></svg>
+    <h2>Mini Golf</h2><p><span>Nine silly holes.<br></span><b data-best="golf"></b></p>
+  </a></div>
 </div>
 </section>
 <section id="puzzles">
 <h2 class="group">Puzzles</h2>
 <div class="cards">
-  <a class="light" href="games/merge.html" style="--bg:#f2b21b;--ink:#2b1d00">
+  <div class="card"><a class="light" href="games/merge.html" style="--bg:#f2b21b;--ink:#2b1d00">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
       <g class="a-pulse" style="--i:0"><rect x="300" y="70" width="84" height="84" rx="10" fill="#fff"/><text x="342" y="126" font-size="40" fill="#2b1d00">4</text></g>
       <g class="a-pulse" style="--i:1"><rect x="300" y="162" width="84" height="84" rx="10" fill="#c22f4e"/><text x="342" y="217" font-size="36" fill="#fff">64</text></g>
       <g class="a-pulse" style="--i:2"><rect x="208" y="162" width="84" height="84" rx="10" fill="#f2683c"/><text x="250" y="217" font-size="36" fill="#2b1d00">16</text></g>
     </svg>
     <h2>2048</h2><p><span>Slide matching tiles together.<br></span><b data-best="merge"></b></p>
-  </a>
-  <a href="games/mines.html" style="--bg:#0b7476">
+  </a></div>
+  <div class="card"><a href="games/mines.html" style="--bg:#0b7476">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
       <g fill="#6cc7c5"><path d="M236 72h48v48h-48zM340 72h48v48h-48zM288 124h48v48h-48zM340 176h48v48h-48z"/></g>
       <g fill="#e9f7f6"><path d="M288 72h48v48h-48zM340 124h48v48h-48zM288 176h48v48h-48z"/></g>
@@ -305,44 +406,45 @@ section { scroll-margin-top: 64px; }
       <g class="a-shake"><circle cx="312" cy="200" r="12" fill="#083f40"/><path d="M312 182v36M294 200h36" stroke="#083f40" stroke-width="4"/>
     </g></svg>
     <h2>Minesweeper</h2><p><span>Read the numbers, flag the mines.<br></span><b data-best="mines-easy"></b></p>
-  </a>
-  <a class="light" href="games/sudoku.html" style="--bg:#e4e9f1;--ink:#18233a">
+  </a></div>
+  <div class="card"><a class="light" href="games/sudoku.html" style="--bg:#e4e9f1;--ink:#18233a">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
       <rect x="226" y="80" width="162" height="162" fill="#18233a"/><rect x="229" y="83" width="50" height="50" fill="#fff"/><text x="254" y="120" font-size="34" fill="#18233a">5</text><rect x="282" y="83" width="50" height="50" fill="#fff"/><rect x="335" y="83" width="50" height="50" fill="#fff"/><text x="360" y="120" font-size="34" fill="#18233a">3</text><rect x="229" y="136" width="50" height="50" fill="#fff"/><rect x="282" y="136" width="50" height="50" fill="#ffe07a"/><text class="a-stamp" x="307" y="173" font-size="34" fill="#1f5fd0">7</text><rect x="335" y="136" width="50" height="50" fill="#fff"/><rect x="229" y="189" width="50" height="50" fill="#fff"/><text class="a-stamp" x="254" y="226" font-size="34" fill="#1f5fd0">6</text><rect x="282" y="189" width="50" height="50" fill="#fff"/><rect x="335" y="189" width="50" height="50" fill="#fff"/><text x="360" y="226" font-size="34" fill="#18233a">9</text>
     </svg>
     <h2>Sudoku</h2><p><span>A fresh puzzle every day.<br></span><b data-best="sudoku-daily"></b></p>
-  </a>
-  <a class="light" href="games/words.html" style="--bg:#bcd63a;--ink:#1f2600">
+  </a></div>
+  <div class="card"><a class="light" href="games/words.html" style="--bg:#bcd63a;--ink:#1f2600">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
       <g class="a-turn" style="--i:0"><rect x="216" y="90" width="54" height="54" rx="6" fill="#59633a"/><text x="243" y="129" font-size="34" fill="#fff">P</text></g><g class="a-turn" style="--i:1"><circle cx="303" cy="117" r="27" fill="#ffb02e"/><text x="303" y="129" font-size="34" fill="#1f2600">L</text></g><g class="a-turn" style="--i:2"><rect x="336" y="90" width="54" height="54" rx="6" fill="#59633a"/><text x="363" y="129" font-size="34" fill="#fff">A</text></g><g class="a-turn" style="--i:3"><rect x="216" y="152" width="54" height="54" rx="6" fill="#14663a"/><text x="243" y="191" font-size="34" fill="#fff">G</text></g><g class="a-turn" style="--i:4"><rect x="276" y="152" width="54" height="54" rx="6" fill="#59633a"/><text x="303" y="191" font-size="34" fill="#fff">O</text></g><g class="a-turn" style="--i:5"><circle cx="363" cy="179" r="27" fill="#ffb02e"/><text x="363" y="191" font-size="34" fill="#1f2600">L</text></g><g class="a-turn" style="--i:6"><rect x="216" y="214" width="54" height="54" rx="6" fill="#14663a"/><text x="243" y="253" font-size="34" fill="#fff">G</text></g><g class="a-turn" style="--i:7"><rect x="276" y="214" width="54" height="54" rx="6" fill="#14663a"/><text x="303" y="253" font-size="34" fill="#fff">L</text></g><g class="a-turn" style="--i:8"><rect x="336" y="214" width="54" height="54" rx="6" fill="#14663a"/><text x="363" y="253" font-size="34" fill="#fff">O</text></g>
     </svg>
     <h2>Five Letters</h2><p><span>A new word to find each day.<br></span><b data-best="words"></b></p>
-  </a>
-  <a class="light" href="games/search.html" style="--bg:#ffd9c2;--ink:#3b1420">
+  </a></div>
+  <div class="card"><a class="light" href="games/search.html" style="--bg:#ffd9c2;--ink:#3b1420">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
       <path class="a-draw" pathLength="1" d="M246 146H378" stroke="#ff8fa8" stroke-width="38" stroke-linecap="round"/><path class="a-draw" pathLength="1" d="M246 102H334" stroke="#ffc247" stroke-width="38" stroke-linecap="round"/><g font-size="32" fill="#3b1420"><text x="246" y="114">S</text><text x="290" y="114">U</text><text x="334" y="114">N</text><text x="378" y="114">K</text><text x="246" y="158">A</text><text x="290" y="158">W</text><text x="334" y="158">O</text><text x="378" y="158">R</text><text x="246" y="202">D</text><text x="290" y="202">T</text><text x="334" y="202">L</text><text x="378" y="202">E</text><text x="246" y="246">S</text><text x="290" y="246">I</text><text x="334" y="246">P</text><text x="378" y="246">N</text></g>
     </svg>
     <h2>Word Search</h2><p><span>Find the hidden words.<br></span><b data-best="search-easy"></b></p>
-  </a>
-  <a href="games/nonograms.html" style="--bg:#2b3a67">
+  </a></div>
+  <div class="card"><a href="games/nonograms.html" style="--bg:#2b3a67">
     <svg viewBox="0 0 400 300" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" font-family="Futura, Century Gothic, sans-serif" font-weight="700" text-anchor="middle">
       <rect x="252" y="104" width="136" height="136" fill="#fff"/><rect x="254" y="106" width="30" height="30" rx="3" fill="#dfe6f7"/><rect class="a-ink" style="--i:0" x="288" y="106" width="30" height="30" rx="3" fill="#ff8a5c"/><rect class="a-ink" style="--i:1" x="322" y="106" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="356" y="106" width="30" height="30" rx="3" fill="#dfe6f7"/><rect class="a-ink" style="--i:2" x="254" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect class="a-ink" style="--i:3" x="288" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect class="a-ink" style="--i:4" x="322" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect class="a-ink" style="--i:5" x="356" y="140" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="254" y="174" width="30" height="30" rx="3" fill="#dfe6f7"/><rect class="a-ink" style="--i:6" x="288" y="174" width="30" height="30" rx="3" fill="#ff8a5c"/><rect class="a-ink" style="--i:7" x="322" y="174" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="356" y="174" width="30" height="30" rx="3" fill="#dfe6f7"/><rect class="a-ink" style="--i:8" x="254" y="208" width="30" height="30" rx="3" fill="#ff8a5c"/><rect x="288" y="208" width="30" height="30" rx="3" fill="#dfe6f7"/><rect x="322" y="208" width="30" height="30" rx="3" fill="#dfe6f7"/><rect class="a-ink" style="--i:9" x="356" y="208" width="30" height="30" rx="3" fill="#ff8a5c"/><g font-size="22" fill="#fff"><text x="269" y="94">1</text><text x="236" y="129">2</text><text x="303" y="94">3</text><text x="236" y="163">4</text><text x="337" y="94">3</text><text x="236" y="197">2</text><text x="371" y="94">1</text><text x="236" y="231">1</text></g>
     </svg>
     <h2>Nonograms</h2><p><span>Numbers that hide a picture.<br></span><b data-best="nono-5"></b></p>
-  </a>
+  </a></div>
 </div>
 </section>
 </main>
-<script src="shared/arcade.js?v=3"></script>
-<script src="shared/road.js?v=3"></script>
-<script src="shared/home.js?v=1"></script>
+<script src="shared/arcade.js?v=4"></script>
+<script src="shared/road.js?v=4"></script>
+<script src="shared/festivals.js?v=4"></script>
+<script src="shared/home.js?v=4"></script>
 <script>
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const SAY = {
   'mines-easy': v => `Best easy time ${v}s`, 'pairs-small': v => `Best ${v} turns`, 'sudoku-daily': v => `Best daily ${clock(v)}`,
   solitaire: v => `Best time ${clock(v)}`, words: v => `Best streak ${v}`,
   'search-easy': v => `Best easy time ${clock(v)}`, 'nono-5': v => `Best small time ${clock(v)}`,
-  ...Object.fromEntries(['checkers', 'ludo', 'dots', 'hockey'].map(k => [k, v => `${v} ${v === 1 ? 'win' : 'wins'}`])),
+  ...Object.fromEntries(['checkers', 'ludo', 'dots', 'hockey', 'snakes', 'carrom', 'tennis'].map(k => [k, v => `${v} ${v === 1 ? 'win' : 'wins'}`])),
   chess: v => `${v} ${v === 1 ? 'win' : 'wins'}`, four: v => `${v} ${v === 1 ? 'win' : 'wins'}`,
 };
 function showBests() {
@@ -362,19 +464,28 @@ const PICTURES = {
   plane(c) { c.save(); c.translate(0, -5); c.rotate(-0.22); c.scale(1.25, 1.25); box(c, -6.4, -0.5, 12.8, 0.6, 0.25, '#fff'); for (const x of [-6.4, 4.8]) box(c, x, -0.5, 1.6, 0.6, 0.25, '#e8433f'); box(c, -2.2, -0.8, 4.4, 0.36, 0.15, '#e8433f'); box(c, -0.17, -2.8, 0.36, 2.4, 0.15, '#e8433f'); ball(c, 0, -0.1, 1.2, '#fff'); ball(c, 0, -0.1, 0.72, '#c9d3e6'); for (const x of [-3, 3]) ball(c, x, 0.2, 0.55, '#8d95a8'); c.restore(); },
   helicopter(c) { c.save(); c.translate(1, -1.6); c.scale(0.085, 0.085); c.rotate(0.06); c.scale(-1, 1); box(c, -78, -36, 58, 8, 4, '#c92f2c'); poly(c, '#c92f2c', -80, -52, -66, -34, -80, -26); ball(c, 0, -28, 34, '#e8433f', 22); c.fillStyle = '#dff3fc'; c.beginPath(); c.ellipse(13, -30, 19, 15, 0, -1.4, 1.2); c.lineTo(8, -20); c.fill(); box(c, -28, -4, 58, 4, 2, '#30343f'); box(c, -3, -60, 6, 12, 0, '#30343f'); const blade = 62 * Math.abs(Math.cos(beat * 26)) + 2; box(c, -blade, -63, blade * 2, 5, 2.5, '#30343f'); c.restore(); },
 };
-const SWAY = { plane: 0.16, helicopter: 0.1, boat: 0.09, motorbike: 0.12, scooter: 0.07 }, FLY = { plane: 0.9, helicopter: 1, boat: 0.4 };
+Object.assign(PICTURES, {
+  tractor(c) { for (let i = -5; i < 4; i++) { const x = i * 2.1 - beat * 3 % 2.1; box(c, x + 1, -3.6, 0.3, 3.6, 0, '#e0a92e'); ball(c, x + 1.15, -4, 0.5, '#ffd23f', 1.1); } box(c, -2.6, -5.4, 7.6, 3.1, 0.5, '#d9232e'); box(c, -3.4, -8.8, 4, 0.6, 0.2, '#d9232e'); box(c, -3, -8.4, 3.3, 3.4, 0.2, '#bfe4f5'); box(c, 3, -7.6, 0.5, 2.3, 0.1, '#30343f'); for (const [x, r] of [[-1.6, 2.5], [4, 1.5]]) { ball(c, x, -r, r, '#16171d'); ball(c, x, -r, r * 0.5, '#ffd23f'); c.save(); c.translate(x, -r); c.rotate(beat * 6); box(c, -r * 0.45, -0.15, r * 0.9, 0.3, 0, '#b98a00'); c.restore(); } ball(c, 4.7 + beat % 1, -8.6 - beat % 1, 0.5 + beat % 1 * 0.4, '#ffffff60'); },
+  fire(c) { ROAD(c); ball(c, 0, 0, 3, '#0000003d', 0.42); for (const x of [-2.3, 1.4]) box(c, x, -0.85, 0.9, 0.85, 0.15, '#16171d'); box(c, -2.6, -5.6, 5.2, 5, 0.25, '#ffd23f'); box(c, -2.2, -5.1, 4.4, 2.5, 0.12, '#8e1119'); for (const x of [-1.3, 0, 1.3]) ball(c, x, -3.9, 0.55, '#fff'); box(c, -2.6, -2.3, 5.2, 0.45, 0, '#fff'); for (const x of [-2.4, 1.75]) box(c, x, -1.2, 0.65, 0.45, 0.1, '#e8303a'); box(c, -1.5, -6.2, 3, 0.45, 0.1, '#c9cfdb'); for (const x of [-1.2, 0, 1.2]) box(c, x - 0.1, -6.7, 0.2, 1, 0, '#c9cfdb'); siren(c, -2, -6.1, 2, 0.5); },
+  ambulance(c) { ROAD(c); ball(c, 0, 0, 2.8, '#0000003d', 0.4); for (const x of [-2.2, 1.3]) box(c, x, -0.85, 0.9, 0.85, 0.15, '#16171d'); box(c, -2.5, -5.6, 5, 5, 0.4, '#fff'); box(c, -2.5, -2.2, 5, 0.7, 0, '#e8303a'); for (const x of [-2.05, 0.15]) box(c, x, -5, 1.9, 1.4, 0.2, '#8fc7e6'); box(c, -0.05, -5.2, 0.1, 4.4, 0, '#00000030'); box(c, -0.25, -3.5, 0.5, 1.2, 0, '#e8303a'); box(c, -0.6, -3.15, 1.2, 0.5, 0, '#e8303a'); for (const x of [-2.4, 1.8]) box(c, x, -1.3, 0.6, 0.45, 0.1, '#ff8a1f'); siren(c, -1.7, -6, 1.7, 0.45); },
+  police(c) { ROAD(c); Art.car(c, { c: '#f4f4f8', c2: '#14264d' }); box(c, -1.95, -1.05, 3.9, 0.3, 0, '#5cc8ff'); siren(c, -0.55, -3.3, 0.55, 0.42); },
+  submarine(c) { c.save(); c.translate(0, -4.2); c.scale(0.092, 0.092); box(c, -14, -38, 30, 22, 7, '#ff9d1c'); box(c, 4, -56, 5, 22, 0, '#16212c'); box(c, 4, -56, 17, 5, 1, '#16212c'); box(c, -56, -14, 14, 28, 3, '#ff9d1c'); const spin = Math.abs(Math.sin(beat * 16 + 1.2)) * 15 + 3; box(c, -63, -spin, 5, spin * 2, 2, '#16212c'); ball(c, 0, 0, 52, '#ffd23f', 25); for (const x of [-24, 2, 28]) { ball(c, x, -3, 10, '#16212c'); ball(c, x, -3, 7, '#bfeaf7'); } for (let i = 0; i < 4; i++) { const k = (beat * 0.9 + i * 0.27) % 1; c.globalAlpha = 1 - k; ball(c, -72 - k * 26, -6 - k * 46 + i * 5, 3 + i, '#ffffffa0'); } c.globalAlpha = 1; c.restore(); },
+  rocket(c) { box(c, -7, 0.1, 14, 0.7, 0.3, '#ffd23f'); c.save(); c.translate(0, -3.6); c.scale(0.15, 0.15); const f = 1 + Math.sin(beat * 30) * 0.25; if (beat) { ball(c, 0, 26, 7, '#ff7a26', 13 * f); ball(c, 0, 23, 4, '#ffe14d', 8 * f); } c.strokeStyle = '#c9cfdb'; c.lineWidth = 4; c.lineCap = 'round'; c.beginPath(); for (const s of [-1, 1]) { c.moveTo(8 * s, 10); c.lineTo(15 * s, 23); c.moveTo(11 * s, 23); c.lineTo(19 * s, 23); } c.stroke(); poly(c, '#e8433f', -10, 4, -20, 18, -10, 16); poly(c, '#e8433f', 10, 4, 20, 18, 10, 16); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(-10, 17); c.quadraticCurveTo(-16, -14, 0, -34); c.quadraticCurveTo(16, -14, 10, 17); c.fill(); c.fillStyle = '#e8433f'; c.beginPath(); c.moveTo(-8.5, -20); c.quadraticCurveTo(-4, -30, 0, -34); c.quadraticCurveTo(4, -30, 8.5, -20); c.fill(); ball(c, 0, -8, 6, '#30343f'); ball(c, 0, -8, 4, '#8fd3f4'); c.restore(); },
+});
+function siren(c, x1, y, x2, r) { const on = Math.floor(beat * 7) % 2; ball(c, x1, y, r, on ? '#1d62c9' : '#ff4d4d'); ball(c, x2, y, r, on ? '#ff4d4d' : '#2f9bff'); }
+const SWAY = { plane: 0.16, helicopter: 0.1, boat: 0.09, submarine: 0.07, motorbike: 0.12, scooter: 0.07 }, FLY = { plane: 0.9, helicopter: 1, boat: 0.4, submarine: 0.7, rocket: 0.01 };
 function paintOne(v, t = 0) {
   const w = v.clientWidth, h = v.clientHeight, d = Math.min(2, devicePixelRatio || 1), k = v.dataset.art, c = v.getContext('2d');
   if (v.width !== Math.round(w * d) || v.height !== Math.round(h * d)) { v.width = Math.round(w * d); v.height = Math.round(h * d); }
   c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h); c.translate(w * 0.7, h * 0.86); c.scale(w / 23, w / 23); beat = t;
   const fade = Math.min(1, t * 3); // eases out of the resting picture
-  c.save(); if (FLY[k]) c.translate(0, Math.sin(t * 5) * FLY[k] * fade); if (SWAY[k]) c.rotate(Math.sin(t * 3.4) * SWAY[k] * fade); if (!FLY[k]) c.translate(0, -Math.abs(Math.sin(t * 13)) * 0.16 * fade); PICTURES[k](c); c.restore(); beat = 0;
+  c.save(); if (FLY[k]) c.translate(0, Math.sin(t * 5) * FLY[k] * fade); if (SWAY[k]) c.rotate(Math.sin(t * 3.4) * SWAY[k] * fade); if (k === 'rocket') c.translate(0, -Math.sin(Math.min(1, t / 2.2) * Math.PI) * 5); if (!FLY[k]) c.translate(0, -Math.abs(Math.sin(t * 13)) * 0.16 * fade); PICTURES[k](c); c.restore(); beat = 0;
 }
 const paint = () => { for (const v of document.querySelectorAll('canvas[data-art]')) paintOne(v); };
 paint(); addEventListener('resize', paint);
 
 // Cards on screen take turns to show off, two at a time, so the page feels alive without everything moving at once.
-const root = document.documentElement, cards = [...document.querySelectorAll('.cards a')], shown = new Set(), moving = new Map();
+const root = document.documentElement, cards = [...document.querySelectorAll('.cards .card > a')], shown = new Set(), moving = new Map();
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), stillButton = document.getElementById('still'); let paused = Arcade.store.get('home.still', null) ?? calm.matches, turn = null;
 const look = new IntersectionObserver(list => { for (const e of list) e.isIntersecting ? shown.add(e.target) : shown.delete(e.target); }, { threshold: 0.6 });
 cards.forEach(a => look.observe(a));
@@ -388,13 +499,64 @@ for (const a of cards) { a.addEventListener('pointerenter', e => { if (e.pointer
 function setStill(on) { paused = on; root.classList.toggle('still', on); stillButton.setAttribute('aria-pressed', on); stillButton.setAttribute('aria-label', on ? 'Play the animations' : 'Pause the animations'); Home.still = on; }
 stillButton.onclick = () => { setStill(!paused); Arcade.store.set('home.still', paused); };
 setStill(paused); nextTurn();
-document.querySelector('meta[name=theme-color]').content = document.querySelector('.hero').style.background = Home.sky;
+// --- festival themes
+const scene = document.getElementById('scene'), games = scene.dataset.banner;
+function dressUp(f) { const g = document.getElementById('greet'); g.hidden = !f; if (f) { g.textContent = `${f.mark} ${f.hi}`; g.style.background = f.colors[0]; } scene.dataset.banner = f ? `${f.hi} ${games}` : games; document.querySelector('meta[name=theme-color]').content = document.querySelector('.hero').style.background = Home.sky; }
+Fest.picker(document.querySelector('#dress select'), f => { Home.theme(f); dressUp(f); }); dressUp(Fest.current());
 document.getElementById('any').onclick = () => { // a random game, but not the same one twice in a row
   const last = Arcade.store.get('home.last', ''), pick = cards.filter(a => a.getAttribute('href') !== last), a = pick[Math.floor(Math.random() * pick.length)];
-  Arcade.store.set('home.last', a.getAttribute('href')); if (paused) { location.href = a.href; return; } Home.cheer(); Arcade.beep(520, 300, { to: 1040, type: 'triangle', vol: 0.07 }); setTimeout(() => { location.href = a.href; }, 520);
+  Arcade.store.set('home.last', a.getAttribute('href')); if (paused) { go(a.href); return; } Home.cheer(); Arcade.beep(520, 300, { to: 1040, type: 'triangle', vol: 0.07 }); setTimeout(() => go(a.href), 520);
 };
 document.getElementById('tip').hidden = Arcade.installed || !matchMedia('(pointer: coarse)').matches;
-addEventListener('pageshow', showBests); // refresh when coming back from a game
+
+// --- favourites and recently played
+const kidsGames = fetch('kids/index.html').then(r => r.text()).then(t => [...new DOMParser().parseFromString(t, 'text/html').querySelectorAll('.cards a')].map(a => ({ path: 'kids/' + a.getAttribute('href'), title: a.querySelector('b').textContent, art: a.querySelector('i').textContent, style: a.getAttribute('style'), words: a.dataset.words || '' }))).catch(() => []);
+const byPath = new Map(cards.map(a => [a.getAttribute('href'), a])), favs = () => { const l = Arcade.store.get('home.favs', []); return Array.isArray(l) ? l.filter(p => byPath.has(p)) : []; };
+function tile({ path, title, bg, art, style }) { // a small version of a card
+  const card = byPath.get(path), a = document.createElement('a'); a.className = 'tile'; a.href = path; a.style.cssText = card ? card.getAttribute('style') : style || `--bg:${/^#[0-9a-f]{3,8}$/i.test(bg) ? bg : '#3a4150'}`;
+  const name = document.createElement('span'); name.textContent = card ? card.querySelector('h2').textContent : title; a.append(name);
+  if (card) a.append(card.querySelector('svg, canvas').cloneNode(true)); else if (art) { const i = document.createElement('i'); i.textContent = art; i.setAttribute('aria-hidden', 'true'); a.append(i); }
+  return a;
+}
+function rowOf(title, list) { const h = document.createElement('h2'), r = document.createElement('div'); h.className = 'group'; h.textContent = title; r.className = 'row'; r.append(...list.map(tile)); return [h, r]; }
+async function showYours() {
+  const kids = new Map((await kidsGames).map(k => [k.path, k])), known = Arcade.store.get('home.recent', []), recent = (Array.isArray(known) ? known : []).filter(r => byPath.has(r.path) || kids.has(r.path)).map(r => kids.get(r.path) || r), box = document.getElementById('yours'), f = favs();
+  box.replaceChildren(...(f.length ? rowOf('Favourites', f.map(path => ({ path }))) : []), ...(recent.length ? rowOf('Recently played', recent) : [])); box.querySelectorAll('canvas').forEach(v => paintOne(v));
+}
+for (const a of cards) {
+  const b = document.createElement('button'), path = a.getAttribute('href'), name = a.querySelector('h2').textContent; b.type = 'button'; b.className = 'fav'; b.setAttribute('aria-label', `Favourite: ${name}`); b.setAttribute('aria-pressed', favs().includes(path));
+  b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.700 5.800 6.300.8-4.600 4.400 1.200 6.300L12 17.200 6.400 20.300l1.200-6.300L3 9.600l6.300-.8z"/></svg>';
+  b.onclick = () => { const on = !favs().includes(path); Arcade.store.set('home.favs', on ? [path, ...favs()] : favs().filter(p => p !== path)); b.setAttribute('aria-pressed', on); b.classList.toggle('pop', on); if (on) Arcade.beep(660, 160, { to: 990, type: 'triangle', vol: 0.06 }); const from = a.getBoundingClientRect().top; showYours().then(() => scrollBy({ top: a.getBoundingClientRect().top - from, behavior: 'instant' })); };
+  a.after(b);
+}
+showYours();
+
+// --- search. Other names people may type for a game.
+const ALSO = { snake: 'worm', bricks: 'breakout arkanoid ball paddle', stackfall: 'tetris blocks lines', drift: 'asteroids space ship shooter', flutter: 'flappy bird bee', dash: 'runner dino jump', bubbles: 'bubble shooter pop', nibble: 'pacman pac man maze mouse cat', moles: 'whack mole hammer', pinball: 'flipper ball bumper', golf: 'mini golf putt ball sport', car: 'car racing race driving', motorbike: 'bike motorcycle racing', scooter: 'bike vespa parcel delivery', bus: 'driver passengers', truck: 'lorry cargo', train: 'railway driver', plane: 'aeroplane airplane flight flying pilot', helicopter: 'chopper flying rescue', boat: 'ship water speed boat', tractor: 'farm harvest field', fire: 'fire truck brigade engine water', ambulance: 'hospital emergency doctor', police: 'cop chase car', submarine: 'sea ocean underwater diving', rocket: 'space moon lander ship', chess: 'king queen', checkers: 'draughts', ludo: 'dice board parchis', snakes: 'snakes and ladders dice board', carrom: 'striker board coins', tennis: 'ping pong table tennis sport', four: 'connect 4 four in a line', dots: 'squares', solitaire: 'klondike cards patience', pairs: 'memory matching concentration', hockey: 'puck air table', merge: '2048 numbers tiles', mines: 'bombs', sudoku: 'numbers', words: 'wordle word guess', search: 'wordsearch letters', nonograms: 'picross griddlers picture' };
+const query = document.querySelector('#search input'), plain = t => t.toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '');
+const text = new Map(cards.map(a => [a, plain([a.querySelector('h2').textContent, a.querySelector('p span').textContent, ALSO[a.getAttribute('href').match(/(\w+)\.html/)[1]] || '', a.closest('section').querySelector('.group').textContent].join(' '))]));
+async function find() {
+  const q = plain(query.value).split(' ').filter(Boolean), on = q.length > 0, hit = t => q.every(w => t.includes(w)), found = document.getElementById('found'); root.classList.toggle('searching', on);
+  document.getElementById('yours').hidden = on; let n = 0; for (const a of cards) { const ok = !on || hit(text.get(a)); a.parentNode.hidden = !ok; if (ok) n++; } for (const s of document.querySelectorAll('main > section:not(#yours, #found)')) s.hidden = !s.querySelector('.card:not([hidden])');
+  if (!on) { found.hidden = true; return; } const asked = query.value, kids = (await kidsGames).filter(k => hit(plain(`${k.title} ${k.words} kids children`))); if (asked !== query.value) return; found.replaceChildren();
+  if (kids.length) found.append(...rowOf('Kids games', kids)); if (!n && !kids.length) { const p = document.createElement('p'); p.className = 'none'; p.textContent = `No game matches “${asked.trim()}”. Try “car”, “cards” or “numbers”.`; found.append(p); } found.hidden = !found.firstChild; main.append(found);
+}
+const main = document.querySelector('main'); query.oninput = find;
+query.onkeydown = e => { if (e.key === 'Escape') { query.value = ''; find(); } else if (e.key === 'Enter') { const first = main.querySelector('.card:not([hidden]) > a') || found.querySelector('.tile'); if (query.value.trim() && first) first.click(); } };
+addEventListener('keydown', e => { if (e.key === '/' && !e.target.closest?.('input')) { e.preventDefault(); query.focus(); } });
+for (const a of document.querySelectorAll('nav a[href^="#"]')) a.addEventListener('click', () => { if (query.value) { query.value = ''; find(); } });
+
+// --- full screen. Loading a page would end it, so in full screen a game opens in a frame on top of the menu.
+Arcade.fullButton(document.getElementById('full'));
+function openGame(href) { const f = document.createElement('iframe'); f.id = 'play'; f.title = 'Game'; f.allow = 'fullscreen; autoplay'; f.src = href; f.onload = () => f.contentWindow?.focus(); document.body.append(f); document.body.style.overflow = 'hidden'; Home.still = true; }
+window.closeGame = () => { document.getElementById('play')?.remove(); document.body.style.overflow = ''; Home.still = paused; focus(); fresh(); }; // called by the menu when it loads inside the frame
+const go = href => { if (Arcade.filled()) openGame(href); else location.href = href; };
+document.addEventListener('click', e => { const a = e.target.closest?.('a[href]'); if (!a || !Arcade.filled() || e.metaKey || e.ctrlKey || a.getAttribute('href').startsWith('#')) return; e.preventDefault(); openGame(a.href); });
+
+// --- offline
+if (Arcade.offline && 'caches' in window) { const ready = () => { document.getElementById('offline').hidden = false; }; caches.match(new URL('offline-ready', location.href.split(/[?#]/)[0]).href).then(r => r && ready()); navigator.serviceWorker.addEventListener('message', e => { if (e.data?.offline) ready(); }); }
+const fresh = () => { showBests(); showYours(); for (const a of cards) a.nextSibling.setAttribute('aria-pressed', favs().includes(a.getAttribute('href'))); };
+addEventListener('pageshow', e => { if (e.persisted) fresh(); }); // refresh when coming back from a game
 </script>
 </body>
 </html>

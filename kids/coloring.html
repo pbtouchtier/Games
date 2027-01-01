@@ -10,9 +10,19 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Pick a colour, then tap the picture. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Colouring">
+<meta property="og:description" content="Pick a colour, then tap the picture. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/coloring.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Colouring</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
-<link rel="stylesheet" href="../shared/kids.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
 <style>
 :root { --bg: #b9e4c9; --ink: #0f3320; --field: #fff; --field-ink: #0f3320; --pop: #e8433f; --pop-ink: #fff; }
 .sheet { flex: 1; min-height: 0; width: 100%; background: #fff; border-radius: 28px; } .sheet .r { fill: #fff; stroke: #22222c; stroke-width: 1.3; stroke-linejoin: round; stroke-linecap: round; cursor: pointer; } .sheet .n { fill: none; stroke: #22222c; stroke-width: 1.3; stroke-linecap: round; pointer-events: none; } .sheet .k { fill: #22222c; pointer-events: none; }
@@ -20,8 +30,8 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/kids.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
 <script>
 const PAINTS = { red: '#f0383e', orange: '#ff9226', yellow: '#ffd91f', green: '#38b45c', 'light green': '#a4de5c', 'light blue': '#7fd1fb', blue: '#2e74e8', purple: '#9450e6', pink: '#ff8fc4', brown: '#9a6238', grey: '#a5a9b4', white: '#ffffff' };
 const r = (d, x = '') => `<path class="r" d="${d}"${x}/>`, c = (x, y, s) => r(`M${x - s} ${y}a${s} ${s} 0 1 0 ${s * 2} 0a${s} ${s} 0 1 0-${s * 2} 0z`), n = d => `<path class="n" d="${d}"/>`, k = (x, y, s) => `<circle class="k" cx="${x}" cy="${y}" r="${s}"/>`;

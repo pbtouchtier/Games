@@ -10,9 +10,19 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Play anything you like, or pick a song and follow the white outline. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Little Piano">
+<meta property="og:description" content="Play anything you like, or pick a song and follow the white outline. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/piano.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Little Piano</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
-<link rel="stylesheet" href="../shared/kids.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
 <style>
 :root { --bg: #2a1e4a; --ink: #fff; --field: #fff; --field-ink: #1c1235; --pop: #ffd23f; }
 .keys { flex: 1; min-height: 0; max-height: 520px; width: 100%; display: flex; gap: 6px; } .keys button { flex: 1; min-width: 0; border: 0; border-radius: 10px 10px 22px 22px; background: var(--c); color: #1c1235; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 18px; font-size: min(34px, 7cqw); font-weight: 700; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -20,8 +30,8 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/kids.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
 <script>
 const NOTES = [['C', 261.63, '#ff5a5f'], ['D', 293.66, '#ff9d1c'], ['E', 329.63, '#ffd91f'], ['F', 349.23, '#53cf6d'], ['G', 392, '#38c6d9'], ['A', 440, '#5b9bff'], ['B', 493.88, '#b184ff'], ['C', 523.25, '#ff8fc4']];
 const SONGS = { twinkle: ['Twinkle Twinkle', '0 0 4 4 5 5 4 3 3 2 2 1 1 0 4 4 3 3 2 2 1 4 4 3 3 2 2 1 0 0 4 4 5 5 4 3 3 2 2 1 1 0'], mary: ['Mary Had a Lamb', '2 1 0 1 2 2 2 1 1 1 2 4 4 2 1 0 1 2 2 2 2 1 1 2 1 0'], row: ['Row Your Boat', '0 0 0 1 2 2 1 2 3 4 7 7 7 4 4 4 2 2 2 0 0 0 4 3 2 1 0'] };

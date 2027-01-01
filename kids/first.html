@@ -10,16 +10,26 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Look at the picture. Which letter does it start with? A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="First Letter">
+<meta property="og:description" content="Look at the picture. Which letter does it start with? A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/first.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>First Letter</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
-<link rel="stylesheet" href="../shared/kids.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
 <style>
 :root { --bg: #17a673; --ink: #fff; --field: #fff; --field-ink: #06301f; --pop: #ffd23f; --pop-ink: #111; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/kids.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
 <script>
 const MORE = [['🐝', 'bee'], ['🚌', 'bus'], ['🚗', 'car'], ['🐮', 'cow'], ['🦆', 'duck'], ['🥚', 'egg'], ['🐸', 'frog'], ['🦊', 'fox'], ['🐐', 'goat'], ['🏠', 'house'], ['🍋', 'lemon'], ['🐒', 'monkey'], ['🐷', 'pig'], ['🍕', 'pizza'], ['🤖', 'robot'], ['🚀', 'rocket'], ['⭐', 'star'], ['🐍', 'snake'], ['🐯', 'tiger'], ['🚂', 'train'], ['🍉', 'watermelon'], ['🎂', 'cake'], ['🥕', 'carrot'], ['🌵', 'cactus']];
 const PICS = [...Object.values(Kids.ABC).filter(p => p[1] !== 'box'), ...MORE]; let last;

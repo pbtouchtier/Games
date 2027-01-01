@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4b2f9e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Touch down softly. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Rocket Landing">
+<meta property="og:description" content="Touch down softly. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/rocket.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Rocket Landing</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<style>
+:root { --bg: #4b2f9e; --ink: #fff; --field: #0c0a26; --field-ink: #fff; --pop: #ffd23f; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
+<script>
+// Land gently, upright, on a pad. Small pads are worth more.
+const { W, H, any, clamp, box, ball, text, poly } = Road, WORLDS = [['The Moon', '#c9cbd6', '#a7aabb', 46], ['Mars', '#d9673f', '#b04a28', 58], ['Ice world', '#bfe9f5', '#8cc8de', 52], ['Emerald', '#5fc48a', '#3b9c67', 64], ['Candy moon', '#ff9ec4', '#e0709e', 56]];
+let me, land, pads, world, score, craft, fuel, note, wait, parts, stars, rocks, clock, landed;
+function terrain() {
+  const n = 24, step = W / n, y = []; let v = H * 0.8; for (let i = 0; i <= n; i++) { v = clamp(v + (Math.random() - 0.5) * H * 0.17, H * 0.6, H - 46); y.push(v); }
+  pads = []; const size = Math.max(1.35, 2 - world * 0.06), spots = [[1 + Math.floor(Math.random() * 4), size + 1, 1], [9 + Math.floor(Math.random() * 4), size + 0.35, 2], [17 + Math.floor(Math.random() * 4), size, 3]].map((p, i, l) => [p[0], l[(i + world) % 3][1], l[(i + world) % 3][2]]);
+  land = y.map((h, i) => [i * step, h]); for (const [i, w, times] of spots) { const x = i * step, wide = w * step * (W < 700 ? 1.5 : 1), h = y[i]; land = land.filter(p => p[0] < x - 1 || p[0] > x + wide + 1); land.push([x, h], [x + wide, h]); land.sort((a, b) => a[0] - b[0]); pads.push({ x, w: wide, y: h, times }); }
+  stars = Array.from({ length: 70 }, () => [Math.random() * W, Math.random() * H * 0.8, 1 + Math.random() * 2]); rocks = Array.from({ length: Math.min(5, Math.max(0, world - 1)) }, (_, i) => ({ x: Math.random() * W, y: H * (0.24 + (i % 3) * 0.1), v: any([-1, 1]) * (40 + world * 6), r: 13 + Math.random() * 9, a: 0 }));
+}
+const ground = x => { for (let i = 1; i < land.length; i++) if (x <= land[i][0]) { const [a, b] = [land[i - 1], land[i]], f = (x - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * f; } return land[land.length - 1][1]; };
+const place = () => WORLDS[world % WORLDS.length];
+function launch() { me = { x: W * (0.2 + Math.random() * 0.6), y: 70, vx: any([-1, 1]) * (24 + Math.min(40, world * 5)), vy: 10, a: 0 }; fuel = 100; wait = 0; landed = false; }
+const game = Arcade.canvasGame({
+  id: 'rocket', title: 'Rocket Landing', width: W, height: H, home: '../index.html#drive', stats: { craft: 'Rockets', fuel: 'Fuel', score: 'Score', best: 'Best' }, intro: 'Land softly and upright on a flat pad. Use short bursts of the engine to slow down. Smaller pads score more.',
+  hint: '← → to tilt, ↑ or Space for the engine. P to pause.', touchHint: 'Arrows tilt the rocket. Hold Engine to slow your fall.', keys: [...Road.KEYS, 'Space'], pad: [['←', 'ArrowLeft', 'Tilt left'], ['→', 'ArrowRight', 'Tilt right'], ['Engine', 'ArrowUp']],
+  reset() { world = 0; score = 0; craft = 3; parts = []; clock = 0; terrain(); launch(); note = { text: `${place()[0]}: land on a pad`, left: 2.4 }; hud(); },
+  update(dt) {
+    clock += dt; note.left -= dt; for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += (p.fall || 0) * dt; p.left -= dt; } parts = parts.filter(p => p.left > 0); for (const r of rocks) { r.x += r.v * dt; r.a += dt; if (r.x < -30) r.x = W + 30; if (r.x > W + 30) r.x = -30; }
+    if (wait > 0) { if ((wait -= dt) <= 0) { if (landed) { world++; terrain(); launch(); note = { text: `Next: ${place()[0]}`, left: 2 }; } else if (craft) launch(); else { const top = Arcade.best('rocket', score); game.over('Mission over', `You made ${world} landing${world === 1 ? '' : 's'} and scored ${score}${score && score === top ? ', your best yet' : ''}.`); } hud(); } return; }
+    const c = Road.input(game.held), side = (c.right ? 1 : 0) - (c.left ? 1 : 0), burn = (c.gas || game.held.has('Space')) && fuel > 0; me.a = clamp(me.a + side * 2 * dt, -1.2, 1.2); if (!side) me.a *= Math.exp(-1.6 * dt); me.vy += place()[3] * dt;
+    if (burn) { me.vx += Math.sin(me.a) * 165 * dt; me.vy -= Math.cos(me.a) * 165 * dt; fuel = Math.max(0, fuel - 11 * dt); parts.push({ x: me.x - Math.sin(me.a) * 24, y: me.y + Math.cos(me.a) * 24, vx: me.vx - Math.sin(me.a) * 160 + (Math.random() - 0.5) * 50, vy: me.vy + Math.cos(me.a) * 160, left: 0.35, c: any(['#ffd23f', '#ff7a26', '#fff']) }); if (Math.floor(clock * 16) !== Math.floor((clock - dt) * 16)) Arcade.beep(70 + Math.random() * 40, 70, { type: 'sawtooth', vol: 0.03 }); }
+    me.x += me.vx * dt; me.y += me.vy * dt; if (me.x < 16) { me.x = 16; me.vx = Math.abs(me.vx) * 0.5; } if (me.x > W - 16) { me.x = W - 16; me.vx = -Math.abs(me.vx) * 0.5; } if (me.y < 34) { me.y = 34; me.vy = Math.max(0, me.vy); }
+    for (const r of rocks) if (Math.hypot(r.x - me.x, r.y - me.y) < r.r + 17) return crash('Hit by a space rock!');
+    if (me.y + 26 >= Math.min(ground(me.x - 13), ground(me.x + 13), ground(me.x))) {
+      const pad = pads.find(p => me.x - 11 >= p.x && me.x + 11 <= p.x + p.w && Math.abs(p.y - me.y - 26) < 24); if (!pad) return crash('Missed the pad!'); if (me.vy > 78) return crash('Too fast!'); if (Math.abs(me.vx) > 42) return crash('Sliding sideways!'); if (Math.abs(me.a) > 0.3) return crash('Not upright!');
+      const soft = me.vy < 32, v = 100 * pad.times + Math.round(fuel) + (soft ? 50 : 0); score += v; landed = true; wait = 2; me.y = pad.y - 26; me.a = me.vx = me.vy = 0; note = { text: `${soft ? 'Perfect' : 'Good'} landing! +${v}`, left: 2 }; Arcade.beep(520, 450, { to: 1040, type: 'triangle', vol: 0.09 });
+    } hud();
+  },
+  draw(ctx) {
+    ctx.fillStyle = '#0c0a26'; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#fff'; for (const [x, y, r] of stars) { ctx.globalAlpha = 0.4 + Math.abs(Math.sin(clock + x)) * 0.6; ctx.fillRect(x, y, r, r); } ctx.globalAlpha = 1; ball(ctx, W * 0.82, H * 0.2, 44, '#3f8fd0'); ball(ctx, W * 0.82 - 12, H * 0.2 - 8, 16, '#5fc48a', 11); ball(ctx, W * 0.82 + 16, H * 0.2 + 14, 13, '#5fc48a', 8);
+    const [, a, b] = place(); ctx.fillStyle = a; ctx.beginPath(); ctx.moveTo(0, H + 5); for (const [x, y] of land) ctx.lineTo(x, y); ctx.lineTo(W, H + 5); ctx.fill(); ctx.strokeStyle = '#ffffff70'; ctx.lineWidth = 3; ctx.beginPath(); for (const [x, y] of land) ctx.lineTo(x, y); ctx.stroke(); for (let i = 0; i < 9; i++) { const x = (i * 137 + 60) % W, y = ground(x) + 34 + i % 3 * 14; ball(ctx, x, y, 15 + i % 4 * 4, b, 5); }
+    for (const p of pads) { box(ctx, p.x, p.y - 3, p.w, 9, 3, '#ffd23f'); for (const x of [p.x + 3, p.x + p.w - 3]) ball(ctx, x, p.y - 8, 4, Math.floor(clock * 3) % 2 ? '#4fdc85' : '#1f8a4c'); text(ctx, `×${p.times}`, p.x + p.w / 2, p.y + 24, 20, '#1b1636'); }
+    for (const r of rocks) { ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.a); poly(ctx, '#8b8f9a', -r.r, 0, -r.r * 0.5, -r.r * 0.9, r.r * 0.6, -r.r * 0.8, r.r, 0, r.r * 0.5, r.r * 0.9, -r.r * 0.6, r.r * 0.8); ball(ctx, -3, -2, r.r * 0.25, '#666a76'); ctx.restore(); }
+    for (const p of parts) { ctx.fillStyle = p.c; ctx.fillRect(p.x - 4, p.y - 4, 8, 8); }
+    if (!wait || landed) { ctx.save(); ctx.translate(me.x, me.y); ctx.rotate(me.a); ctx.strokeStyle = '#c9cfdb'; ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); for (const s of [-1, 1]) { ctx.moveTo(8 * s, 10); ctx.lineTo(15 * s, 25); ctx.moveTo(11 * s, 25); ctx.lineTo(19 * s, 25); } ctx.stroke(); poly(ctx, '#e8433f', -10, 4, -20, 18, -10, 16); poly(ctx, '#e8433f', 10, 4, 20, 18, 10, 16); ctx.fillStyle = '#f4f4f8'; ctx.beginPath(); ctx.moveTo(-10, 17); ctx.quadraticCurveTo(-16, -14, 0, -34); ctx.quadraticCurveTo(16, -14, 10, 17); ctx.fill(); ctx.fillStyle = '#e8433f'; ctx.beginPath(); ctx.moveTo(-8.500, -20); ctx.quadraticCurveTo(-4, -30, 0, -34); ctx.quadraticCurveTo(4, -30, 8.500, -20); ctx.fill(); ball(ctx, 0, -8, 6, '#30343f'); ball(ctx, 0, -8, 4, '#8fd3f4'); box(ctx, -7, 16, 14, 5, 1, '#5b6272'); ctx.restore(); }
+    if (game.state === 'ready') return; const dial = (x, name, v, ok) => { box(ctx, x, 14, 118, 36, 18, '#15171ccc'); text(ctx, `${name} ${Math.round(v)}`, x + 59, 33, 17, ok ? '#4fdc85' : '#ff8f86'); }; dial(14, 'Down', Math.max(0, me.vy), me.vy < 78); dial(140, 'Side', Math.abs(me.vx), Math.abs(me.vx) < 42); if (game.state === 'playing') { ctx.save(); ctx.translate(0, 44); Road.banner(ctx, note); ctx.restore(); }
+  },
+});
+function crash(why) { craft--; wait = 1.7; note = { text: why, left: 1.7 }; Arcade.beep(220, 600, { to: 40, type: 'sawtooth', vol: 0.07 }); for (let i = 0; i < 30; i++) parts.push({ x: me.x, y: me.y, vx: (Math.random() - 0.5) * 320, vy: -Math.random() * 260, fall: 260, left: 1 + Math.random() * 0.5, c: any(['#f4f4f8', '#e8433f', '#ffd23f', '#ff7a26']) }); hud(); }
+function hud() { game.ui.stat('craft', craft); game.ui.stat('fuel', Math.ceil(fuel)); game.ui.stat('score', score); game.ui.stat('best', Math.max(score, Arcade.best('rocket') || 0)); }
+</script>
+</body>
+</html>

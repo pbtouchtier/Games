@@ -10,15 +10,25 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Slalom between the buoys. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Speedboat">
+<meta property="og:description" content="Slalom between the buoys. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/drive/boat.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Speedboat</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #0b4f8a; --ink: #fff; --field: #06253f; --field-ink: #fff; --pop: #ffd23f; }
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/road.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/road.js?v=4"></script>
 <script>
 const { W, H, any, SEG } = Road, BOAT = { max: 6000, gas: 2600, brake: 4200, coast: 1500, turn: 1.75, quick: 3.4, pull: 0.2, rough: 0, edge: 0.92 };
 let road, me, gates, logs, score, hull, streak, note, hurt, wake;

@@ -10,9 +10,19 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Tap the letters in order to spell the picture. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Spell It">
+<meta property="og:description" content="Tap the letters in order to spell the picture. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/spell.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Spell It</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
-<link rel="stylesheet" href="../shared/kids.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
 <style>
 :root { --bg: #ff7a59; --ink: #2d0f05; --field: #fff; --field-ink: #2d0f05; --pop: #2d0f05; --pop-ink: #fff; }
 .slots { display: flex; gap: 2cqw; }
@@ -22,8 +32,8 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
-<script src="../shared/kids.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
 <script>
 const WORDS = { 3: '🐱cat 🐶dog 🌞sun 🚌bus 🐷pig 🎩hat 🐝bee 🚗car 🐮cow 🦊fox 🥚egg 🔑key 🐜ant 🦉owl 📦box 🛏bed 🥧pie', 4: '🐟fish 🐸frog ⭐star 🌙moon 🦆duck 🌳tree 🚢ship ⚽ball 🐻bear 🎂cake ⛵boat 🐐goat 🦁lion 📖book 🥁drum 🔔bell', 5: '🍎apple 🐯tiger 🚂train 🏠house 🍋lemon 🍕pizza 🤖robot 🐍snake 🐳whale 🍞bread 👑crown 🐑sheep' };
 const list = n => WORDS[n].split(' ').map(s => { const w = s.match(/[a-z]+$/)[0]; return [s.slice(0, -w.length), w]; });

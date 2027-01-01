@@ -10,8 +10,18 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Jump, capture, get crowned. A free game to play in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Checkers">
+<meta property="og:description" content="Jump, capture, get crowned. A free game to play in your browser.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/games/checkers.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Checkers</title>
-<link rel="stylesheet" href="../shared/arcade.css?v=3">
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
 <style>
 :root { --bg: #1d5c63; --ink: #fff; --field: #12393e; --field-ink: #fff; --pop: #ffd23f; }
 .board { touch-action: manipulation; container-type: inline-size; background: var(--field); border-radius: 8px; }
@@ -32,7 +42,7 @@
 </style>
 </head>
 <body>
-<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
 <script>
 // Squares are 0..63 from the top left. 1 and 3 are the white man and king, 2 and 4 the red ones. White moves up.
 const owner = v => v ? (v & 1 ? 1 : 2) : 0, DEPTH = { easy: 2, medium: 5, hard: 12 };

@@ -10,6 +10,16 @@
 <link rel="manifest" href="../manifest.webmanifest">
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="20 free games for little ones: letters, numbers, colours, animals, music and puzzles.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Kids Games">
+<meta property="og:description" content="20 free games for little ones: letters, numbers, colours, animals, music and puzzles.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <title>Kids Games</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; }
@@ -21,6 +31,7 @@ header::after { content: ""; position: absolute; inset: auto 0 0; height: 46px; 
 .home { left: max(16px, env(safe-area-inset-left)); } #still { right: max(16px, env(safe-area-inset-right)); }
 #still svg { width: 20px; height: 20px; fill: currentColor; } #still .go, #still[aria-pressed="true"] .stop { display: none; } #still[aria-pressed="true"] .go { display: block; }
 h1 { position: absolute; z-index: 2; inset: 22% 0 auto; margin: 0; display: flex; justify-content: center; gap: .28em; font-size: clamp(50px, 11vw, 118px); line-height: 1; }
+#dress { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; pointer-events: none; } #greet { position: absolute; z-index: 4; top: calc(max(14px, env(safe-area-inset-top)) + 6px); left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 170px); margin: 0; padding: 7px 16px; border-radius: 22px; color: #1d1206; font-size: 20px; font-weight: 700; line-height: 1.15; text-align: center; }
 h1 > span { display: flex; } h1 i { font-style: normal; color: var(--c); -webkit-text-stroke: .13em #fff; paint-order: stroke fill; animation: drop .8s calc(var(--i) * .08s) cubic-bezier(.3, 1.5, .5, 1) backwards, jig 4.8s calc(1.4s + var(--i) * .13s) infinite; }
 @keyframes drop { from { transform: translateY(-300px); } } @keyframes jig { 0%, 16%, 100% { transform: none; } 6% { transform: translateY(-.17em) rotate(-5deg); } 11% { transform: translateY(0) scale(1.05, .93); } }
 .cloud { position: absolute; width: 130px; height: 38px; border-radius: 30px; background: #fff; animation: drift var(--t) linear var(--s) infinite; } .cloud::before { content: ""; position: absolute; left: 28px; top: -28px; width: 62px; height: 62px; border-radius: 50%; background: inherit; }
@@ -39,10 +50,12 @@ a:focus-visible { outline: 5px solid #2d1c05; outline-offset: 4px; }
 .cards a:active { transform: scale(.96); }
 @media (max-width: 560px) { header { height: 230px; } .walk { font-size: 46px; } h1 { inset: 34% 0 auto; font-size: 13.6vw; } .cards { grid-template-columns: 1fr 1fr; gap: 12px; } .cards a { min-height: 150px; border-radius: 24px; } .cards i { font-size: 60px; } .cards b { font-size: 19px; } }
 @media (prefers-reduced-motion: reduce) { .cards a { transition: none; } }
+@media (max-width: 480px) { #greet { font-size: min(14px, 3.5vw); padding: 6px 10px; white-space: nowrap; max-width: calc(100% - 134px); } }
 </style>
 </head>
 <body>
 <header>
+  <canvas id="dress" aria-hidden="true"></canvas>
   <a class="round home" href="../index.html" aria-label="All games">←</a>
   <button type="button" class="round" id="still" aria-pressed="false" aria-label="Pause the animations"><svg class="stop" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg><svg class="go" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2l13 8-13 8z"/></svg></button>
   <h1 aria-label="Kids Games"><span><i style="--i:0;--c:#e8433f">K</i><i style="--i:1;--c:#f08a00">i</i><i style="--i:2;--c:#12905f">d</i><i style="--i:3;--c:#2f6fe0">s</i></span><span><i style="--i:4;--c:#12905f">G</i><i style="--i:5;--c:#2f6fe0">a</i><i style="--i:6;--c:#8b4fd6">m</i><i style="--i:7;--c:#e8433f">e</i><i style="--i:8;--c:#f08a00">s</i></span></h1>
@@ -64,6 +77,7 @@ a:focus-visible { outline: 5px solid #2d1c05; outline-offset: 4px; }
   <a href="missing.html" style="--bg:#8b4fd6"><i aria-hidden="true">🧩</i><b>Missing Letter</b></a>
   <a href="first.html" style="--bg:#17a673"><i aria-hidden="true">🍎</i><b>First Letter</b></a>
   <a href="spell.html" style="--bg:#ff7a59;--ink:#2d1c05"><i aria-hidden="true">🐱</i><b>Spell It</b></a>
+  <a href="indic.html" style="--bg:#12a07f;--ink:#2d1c05" data-words="language letters alphabet india thamizh"><i aria-hidden="true">🦚</i><b>Tamil &amp; Hindi ABC</b></a>
 </div>
 <h2>Numbers</h2>
 <div class="cards">
@@ -71,6 +85,8 @@ a:focus-visible { outline: 5px solid #2d1c05; outline-offset: 4px; }
   <a href="add.html" style="--bg:#e2407c"><i aria-hidden="true">➕</i><b>Add Up</b></a>
   <a href="more.html" style="--bg:#0e9aa7"><i aria-hidden="true">🐥</i><b>Which Has More?</b></a>
   <a href="dots.html" style="--bg:#5a6ff0"><i aria-hidden="true">⭐</i><b>Join the Dots</b></a>
+  <a href="times.html" style="--bg:#6a3fc9" data-words="multiply multiplication maths"><i aria-hidden="true">✖️</i><b>Times Tables</b></a>
+  <a href="clock.html" style="--bg:#2f6fe0" data-words="clock hours minutes"><i aria-hidden="true">🕒</i><b>Tell the Time</b></a>
 </div>
 <h2>Play</h2>
 <div class="cards">
@@ -79,9 +95,12 @@ a:focus-visible { outline: 5px solid #2d1c05; outline-offset: 4px; }
   <a href="coloring.html" style="--bg:#b9e4c9;--ink:#2d1c05"><i aria-hidden="true">🎨</i><b>Colouring</b></a>
   <a href="colours.html" style="--bg:#f4f1ea;--ink:#2d1c05"><i aria-hidden="true">🌈</i><b>Colours</b></a>
   <a href="piano.html" style="--bg:#2a1e4a"><i aria-hidden="true">🎹</i><b>Little Piano</b></a>
+  <a href="sounds.html" style="--bg:#7ccb63;--ink:#2d1c05" data-words="farm noises moo"><i aria-hidden="true">🐄</i><b>Animal Sounds</b></a>
+  <a href="jigsaw.html" style="--bg:#ffb7c9;--ink:#2d1c05" data-words="puzzle picture pieces"><i aria-hidden="true">🖼️</i><b>Jigsaw</b></a>
 </div>
 </main>
-<script src="../shared/arcade.js?v=3"></script>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/festivals.js?v=4"></script>
 <script>
 // Pictures on screen take turns to bounce. Tap a walking animal and it hops and says its name.
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, still = document.getElementById('still'), shown = new Set(); let paused = Arcade.store.get('home.still', null) ?? calm, last;
@@ -93,7 +112,16 @@ for (const b of document.querySelectorAll('.walk')) b.onclick = () => {
   if (!Arcade.store.get('muted', false) && 'speechSynthesis' in window) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(b.dataset.say); u.rate = 0.9; speechSynthesis.speak(u); }
 };
 function set(on) { paused = on; document.documentElement.classList.toggle('still', on); still.setAttribute('aria-pressed', on); still.setAttribute('aria-label', on ? 'Play the animations' : 'Pause the animations'); }
-still.onclick = () => { set(!paused); Arcade.store.set('home.still', paused); }; set(paused);
+// Dressed up for festivals, like the main menu
+const fest = Fest.current(), cloth = document.getElementById('dress'), c = cloth.getContext('2d'), show = fest && Fest.show(fest);
+if (fest) {
+  const head = document.querySelector('header'), g = document.createElement('p'); g.id = 'greet'; g.textContent = `${fest.mark} ${fest.hi}`; g.style.background = fest.colors[0]; head.append(g); if (fest.sky) { head.style.background = fest.sky.sky; for (const k of document.querySelectorAll('.cloud')) k.style.background = fest.sky.cloud; }
+  let w, h, t = 0, last = performance.now(), ask = 0; const fit = () => { const d = Math.min(2, devicePixelRatio || 1); w = cloth.clientWidth; h = cloth.clientHeight; cloth.width = w * d; cloth.height = h * d; c.setTransform(d, 0, 0, d, 0, 0); paint(); };
+  const paint = () => { const T = Math.min(w * 0.16, h / 3.4); c.clearRect(0, 0, w, h); show.back(c, w, h, T, t); for (const [i, x] of (w < 600 ? [0.09, 0.91] : [0.06, 0.16, 0.84, 0.94]).entries()) { c.save(); c.translate(w * x, h - 34); c.scale(T * 0.125, T * 0.125); show.put(c, i, t); c.restore(); } show.front(c, w, h, T, t); };
+  const frame = now => { ask = 0; let dt = Math.min(1, (now - last) / 1000); last = now; t += dt; for (; dt > 0; dt -= 0.04) show.step(Math.min(dt, 0.04), w, h); paint(); wake(); }; var wake = () => { if (!ask && !paused && !document.hidden && scrollY < h) ask = requestAnimationFrame(frame); };
+  new ResizeObserver(() => { fit(); show.step(0.01, w, h); paint(); }).observe(cloth); addEventListener('scroll', wake, { passive: true }); document.addEventListener('visibilitychange', () => { last = performance.now(); wake(); }); fit(); wake();
+}
+still.onclick = () => { set(!paused); Arcade.store.set('home.still', paused); if (fest) wake(); }; set(paused);
 </script>
 </body>
 </html>

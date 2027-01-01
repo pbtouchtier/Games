@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12a07f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Small Games">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<meta name="description" content="Tap a letter to see it, with a word that uses it. A free game for kids.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Small Games">
+<meta property="og:title" content="Tamil &amp; Hindi ABC">
+<meta property="og:description" content="Tap a letter to see it, with a word that uses it. A free game for kids.">
+<meta property="og:url" content="https://pbtouchtier.github.io/Games/kids/indic.html">
+<meta property="og:image" content="https://pbtouchtier.github.io/Games/icons/preview-kids.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<title>Tamil & Hindi ABC</title>
+<link rel="stylesheet" href="../shared/arcade.css?v=4">
+<link rel="stylesheet" href="../shared/kids.css?v=4">
+<style>
+:root { --bg: #12a07f; --ink: #04261e; --field: #fff; --field-ink: #04261e; --pop: #d9336f; --pop-ink: #fff; }
+.card { flex: 1; min-height: 0; width: min(100%, 700px); border: 0; border-radius: 32px; background: #fff; color: #3a2300; display: grid; place-content: center; justify-items: center; gap: .6cqh; overflow: hidden; }
+.card b { font-size: min(18cqh, 32cqw); line-height: 1; color: #e8433f; } .card i { font-style: normal; font-size: min(20cqh, 38cqw); line-height: 1.1; } .card span { font-size: min(6.5cqh, 11cqw); font-weight: 700; }
+.keys { display: grid; grid-template-columns: repeat(13, 1fr); gap: 6px; width: min(100%, 900px); }
+.keys button { border: 0; border-radius: 12px; background: #fff; font-size: 22px; font-weight: 700; height: min(56px, 7cqh); min-height: 38px; padding: 0; touch-action: manipulation; }
+.keys button[aria-pressed=true] { background: #e8433f; color: #fff; }
+@media (max-width: 700px) { .keys { grid-template-columns: repeat(auto-fit, minmax(42px, 1fr)); } }
+
+.card em { font-style: normal; font-size: min(4.5cqh, 26px); line-height: 1.2; opacity: .8; } .card span { line-height: 1.25; } .keys button { line-height: 1.2; }
+.keys { grid-template-columns: repeat(auto-fit, minmax(46px, 1fr)); max-height: 36cqh; overflow-y: auto; align-content: start; }
+</style>
+</head>
+<body>
+<script src="../shared/arcade.js?v=4"></script>
+<script src="../shared/kids.js?v=4"></script>
+<script>
+// [letter, how it sounds, word, how the word sounds, meaning, picture]. Letters that never start a word show one that contains them.
+const TAMIL = `அ|a|அம்மா|amma|mother|👩
+ஆ|aa|ஆடு|aadu|goat|🐐
+இ|i|இலை|ilai|leaf|🍃
+ஈ|ee|ஈ|ee|fly|🪰
+உ|u|உப்பு|uppu|salt|🧂
+ஊ|oo|ஊசி|oosi|needle|🪡
+எ|e|எலி|eli|mouse|🐭
+ஏ|ae|ஏணி|aeni|ladder|🪜
+ஐ|ai|ஐந்து|aindhu|five|5️⃣
+ஒ|o|ஒட்டகம்|ottagam|camel|🐪
+ஓ|oh|ஓடம்|odam|boat|🛶
+ஔ|au|ஔவையார்|avvaiyar|the poet Avvaiyar|👵
+க|ka|கண்|kan|eye|👁️
+ங|nga|சங்கு|sangu|conch shell|🐚
+ச|sa|சட்டை|sattai|shirt|👕
+ஞ|nya|ஞாயிறு|nyayiru|sun|🌞
+ட|da|பட்டம்|pattam|kite|🪁
+ண|na|கிண்ணம்|kinnam|bowl|🥣
+த|tha|தக்காளி|thakkali|tomato|🍅
+ந|na|நாய்|naai|dog|🐕
+ப|pa|பசு|pasu|cow|🐄
+ம|ma|மயில்|mayil|peacock|🦚
+ய|ya|யானை|yaanai|elephant|🐘
+ர|ra|ரயில்|rayil|train|🚆
+ல|la|பல்|pal|tooth|🦷
+வ|va|வாழைப்பழம்|vaazhaippazham|banana|🍌
+ழ|zha|மழை|mazhai|rain|🌧️
+ள|la|தேள்|thel|scorpion|🦂
+ற|ra|பறவை|paravai|bird|🐦
+ன|na|மீன்|meen|fish|🐟`;
+const HINDI = `अ|a|अनानास|anaanaas|pineapple|🍍
+आ|aa|आम|aam|mango|🥭
+इ|i|इमारत|imaarat|building|🏢
+ई|ee|ईंट|eent|brick|🧱
+उ|u|उल्लू|ulloo|owl|🦉
+ऊ|oo|ऊँट|oont|camel|🐪
+ऋ|ri|ऋषि|rishi|sage|👴
+ए|e|एक|ek|one|1️⃣
+ऐ|ai|ऐनक|ainak|glasses|👓
+ओ|o|ओस|os|dew|💧
+औ|au|औरत|aurat|woman|👩
+अं|an|अंगूर|angoor|grapes|🍇
+क|ka|कमल|kamal|lotus|🪷
+ख|kha|खरगोश|khargosh|rabbit|🐇
+ग|ga|गाय|gaay|cow|🐄
+घ|gha|घर|ghar|house|🏠
+च|cha|चम्मच|chammach|spoon|🥄
+छ|chha|छाता|chhaata|umbrella|☂️
+ज|ja|जहाज़|jahaaz|ship|🚢
+झ|jha|झंडा|jhanda|flag|🚩
+ट|ta|टमाटर|tamaatar|tomato|🍅
+ठ|tha|ठंडा|thanda|cold|🥶
+ड|da|डॉक्टर|doctor|doctor|🩺
+ढ|dha|ढोल|dhol|drum|🥁
+ण|na|बाण|baan|arrow|🏹
+त|ta|तितली|titlee|butterfly|🦋
+थ|tha|थैला|thaila|bag|👜
+द|da|दरवाज़ा|darwaaza|door|🚪
+ध|dha|धूप|dhoop|sunshine|🌞
+न|na|नाक|naak|nose|👃
+प|pa|पतंग|patang|kite|🪁
+फ|pha|फूल|phool|flower|🌸
+ब|ba|बंदर|bandar|monkey|🐒
+भ|bha|भालू|bhaaloo|bear|🐻
+म|ma|मछली|machhlee|fish|🐟
+य|ya|योग|yog|yoga|🧘
+र|ra|रेलगाड़ी|relgaadee|train|🚂
+ल|la|लोमड़ी|lomdee|fox|🦊
+व|va|वर्षा|varsha|rain|🌧️
+श|sha|शेर|sher|lion|🦁
+ष|sha|षट्कोण|shatkon|hexagon|🛑
+स|sa|सेब|seb|apple|🍎
+ह|ha|हाथी|haathee|elephant|🐘`;
+const SETS = Object.fromEntries([['ta', TAMIL], ['hi', HINDI]].map(([k, t]) => [k, t.split('\n').map(l => l.split('|'))])); let lang = Arcade.store.get('indic.lang', 'ta'), now = 0, keys = []; if (!SETS[lang]) lang = 'ta';
+const ui = Kids.game({ title: 'Tamil & Hindi ABC', intro: 'Tap a letter to see it, with a word that uses it.', stats: {}, tools: '<select aria-label="Language"><option value="ta">தமிழ் Tamil</option><option value="hi">हिन्दी Hindi</option></select>', start() { show(0); } });
+document.body.dataset.kind = 'cards'; ui.board.insertAdjacentHTML('afterbegin', '<button type="button" class="card" aria-live="polite"></button><div class="keys"></div>'); const card = ui.$('.card'), row = ui.$('.keys'), pick = ui.$('select'); pick.value = lang;
+// Speaks with a Tamil or Hindi voice if the device has one; otherwise it says only the English meaning.
+function speak([letter, , word, , meaning]) {
+  if (Arcade.store.get('muted', false) || !window.speechSynthesis) return; speechSynthesis.cancel(); const voice = speechSynthesis.getVoices().find(v => v.lang.toLowerCase().startsWith(lang));
+  if (voice) { const u = new SpeechSynthesisUtterance(`${letter}. ${word}`); u.voice = voice; u.lang = voice.lang; u.rate = 0.8; speechSynthesis.speak(u); const e = new SpeechSynthesisUtterance(meaning); e.lang = 'en'; e.rate = 0.9; speechSynthesis.speak(e); } else Kids.say(meaning);
+}
+window.speechSynthesis?.getVoices();
+function show(i) { const set = SETS[lang]; now = (i + set.length) % set.length; const [letter, sound, word, say, meaning, art] = set[now]; card.innerHTML = `<b lang="${lang}">${letter} <small>${sound}</small></b><i>${art}</i><span lang="${lang}">${word}</span><em>${say}: ${meaning}</em>`; keys.forEach((k, n) => k.setAttribute('aria-pressed', n === now)); const key = keys[now]; if (key.offsetTop < row.scrollTop + row.offsetTop || key.offsetTop + key.offsetHeight > row.scrollTop + row.offsetTop + row.clientHeight) row.scrollTop = key.offsetTop - row.offsetTop - 60; speak(set[now]); Arcade.beep(330 + now * 10, 90, { type: 'triangle', vol: 0.05 }); }
+function build() { row.innerHTML = SETS[lang].map(l => `<button type="button" lang="${lang}">${l[0]}</button>`).join(''); keys = [...row.children]; keys.forEach((k, i) => { k.onclick = () => show(i); }); } build();
+pick.onchange = () => { lang = pick.value; Arcade.store.set('indic.lang', lang); build(); ui.hide(); show(0); }; card.onclick = () => show(now + 1);
+Arcade.swipe(card, d => { if (d === 'ArrowLeft') show(now + 1); else if (d === 'ArrowRight') show(now - 1); }); addEventListener('keydown', e => { if (e.code === 'ArrowRight') show(now + 1); if (e.code === 'ArrowLeft') show(now - 1); });
+</script>
+</body>
+</html>
